@@ -16,7 +16,6 @@ import { DialogHeader } from "@/components/ui/dialog";
 import { DialogTitle } from "@/components/ui/dialog";
 import WalletGenerator from "@/components/wallet-generator";
 import { useToast } from "@/hooks/use-toast";
-import { web3Modal } from "@/lib/wallet-provider";
 import { Wallet, ArrowRight, Plus, Import, LogOut, Copy, Settings } from "lucide-react"
 
 export default function WalletConnector() {
@@ -27,6 +26,8 @@ export default function WalletConnector() {
     shortAddress, 
     avatarColor, 
     connect, 
+    connectMetaMask,
+    error,
     disconnect
   } = useWallet();
   
@@ -38,14 +39,6 @@ export default function WalletConnector() {
     toast({
       title: "Wallet Ready",
       description: `Wallet ${address.substring(0, 6)}...${address.substring(address.length - 4)} is ready to use.`
-    });
-    connect(address).catch(error => {
-      console.error('Error connecting wallet:', error);
-      toast({
-        title: "Connection Error",
-        description: "Failed to connect wallet. Please try again.",
-        variant: "destructive"
-      });
     });
   };
   
@@ -77,13 +70,19 @@ export default function WalletConnector() {
     setShowWalletGenerator(true);
   };
   
-  // Handle external wallet connection
+  // Handle external wallet connection (MetaMask)
   const handleExternalWalletConnect = () => {
     setShowWalletOptions(false);
-    web3Modal.open(); // Use the Web3Modal instance from wallet-provider
+    connectMetaMask().catch(err => {
+      toast({
+        title: "Connection Error",
+        description: err.message || "Failed to connect to MetaMask",
+        variant: "destructive"
+      });
+    });
   };
   
-  if (status === "disconnected") {
+  if (status === "disconnected" || status === "error") {
     return (
       <>
         <Button 
@@ -92,6 +91,17 @@ export default function WalletConnector() {
         >
           Connect Wallet
         </Button>
+        
+        {/* Error toast if needed */}
+        {error && status === "error" && (
+          <div className="hidden">
+            {toast({
+              title: "Wallet Error",
+              description: error,
+              variant: "destructive"
+            })}
+          </div>
+        )}
         
         {/* Wallet Options Dialog */}
         <Dialog open={showWalletOptions} onOpenChange={setShowWalletOptions}>
@@ -133,7 +143,7 @@ export default function WalletConnector() {
               >
                 <span className="flex items-center">
                   <Wallet className="h-5 w-5 mr-2" />
-                  Connect External Wallet
+                  Connect with MetaMask
                 </span>
                 <ArrowRight className="h-5 w-5" />
               </Button>

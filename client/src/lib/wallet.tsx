@@ -1,10 +1,9 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react'
-import { shortenAddress } from './eth-utils'
-import { web3Modal } from './wallet-provider'
-import { useAccount, useDisconnect } from 'wagmi'
+import { shortenAddress, connectWallet, generateAddress } from './eth-utils'
 import { apiRequest } from './queryClient'
+import { WalletGenerator, DecryptedWallet } from './wallet-generator'
 
-export type WalletStatus = "disconnected" | "connecting" | "connected"
+export type WalletStatus = "disconnected" | "connecting" | "connected" | "error"
 
 interface WalletContextType {
   status: WalletStatus;
@@ -13,7 +12,12 @@ interface WalletContextType {
   userId: number | null;
   username: string | null;
   avatarColor: string | null;
+  error: string | null;
   connect: (address?: string) => Promise<void>;
+  connectMetaMask: () => Promise<void>;
+  generateNewWallet: (password: string, name?: string) => Promise<string>;
+  importWalletFromMnemonic: (mnemonic: string, password: string, name?: string) => Promise<string>;
+  importWalletFromPrivateKey: (privateKey: string, password: string, name?: string) => Promise<string>;
   disconnect: () => void;
 }
 
@@ -32,68 +36,134 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [username, setUsername] = useState<string | null>(null)
   const [avatarColor, setAvatarColor] = useState<string | null>(null)
   const [walletAddress, setWalletAddress] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
   
-  // Web3Modal connection
-  const { address, isConnecting } = useAccount()
-  const { disconnect: disconnectWeb3 } = useDisconnect()
-  
-  // Update state when Web3Modal connects/disconnects
-  useEffect(() => {
-    if (address) {
-      setWalletAddress(address)
-      setStatus("connected")
-      connect(address).catch(console.error)
-    }
-  }, [address])
-  
-  useEffect(() => {
-    if (isConnecting) {
-      setStatus("connecting")
-    }
-  }, [isConnecting])
-  
-  // Function to connect a wallet
-  const connect = async (address?: string) => {
-    if (!address && !walletAddress) {
-      web3Modal.open()
-      return
-    }
-    
-    const walletToConnect = address || walletAddress
-    if (!walletToConnect) return
-    
+  // Function to connect to MetaMask
+  const connectMetaMask = async () => {
     try {
       setStatus("connecting")
+      setError(null)
       
+      // Connect to MetaMask
+      const address = await connectWallet()
+      
+      if (address) {
+        await connectToBackend(address)
+      } else {
+        throw new Error("Failed to connect to MetaMask")
+      }
+    } catch (error) {
+      console.error('Failed to connect to MetaMask:', error)
+      setError(error instanceof Error ? error.message : 'Unknown error connecting to MetaMask')
+      setStatus("error")
+    }
+  }
+  
+  // Function to generate a new wallet
+  const generateNewWallet = async (password: string, name?: string): Promise<string> => {
+    try {
+      const wallet = WalletGenerator.generateWallet({ 
+        password, 
+        walletName: name || 'My Wallet' 
+      })
+      
+      await connectToBackend(wallet.publicAddress)
+      return wallet.publicAddress
+    } catch (error) {
+      console.error('Failed to generate wallet:', error)
+      setError(error instanceof Error ? error.message : 'Unknown error generating wallet')
+      setStatus("error")
+      throw error
+    }
+  }
+  
+  // Function to import a wallet from mnemonic
+  const importWalletFromMnemonic = async (mnemonic: string, password: string, name?: string): Promise<string> => {
+    try {
+      const wallet = WalletGenerator.importWalletFromMnemonic(
+        mnemonic, 
+        { password, walletName: name || 'Imported Wallet' }
+      )
+      
+      await connectToBackend(wallet.publicAddress)
+      return wallet.publicAddress
+    } catch (error) {
+      console.error('Failed to import wallet from mnemonic:', error)
+      setError(error instanceof Error ? error.message : 'Unknown error importing wallet')
+      setStatus("error")
+      throw error
+    }
+  }
+  
+  // Function to import a wallet from private key
+  const importWalletFromPrivateKey = async (privateKey: string, password: string, name?: string): Promise<string> => {
+    try {
+      const wallet = WalletGenerator.importWalletFromPrivateKey(
+        privateKey, 
+        { password, walletName: name || 'Imported Wallet' }
+      )
+      
+      await connectToBackend(wallet.publicAddress)
+      return wallet.publicAddress
+    } catch (error) {
+      console.error('Failed to import wallet from private key:', error)
+      setError(error instanceof Error ? error.message : 'Unknown error importing wallet')
+      setStatus("error")
+      throw error
+    }
+  }
+  
+  // Function to connect a wallet to the backend
+  const connectToBackend = async (address: string) => {
+    try {
       const response = await apiRequest<ConnectResponse>('/api/user/connect', {
         method: 'POST',
         body: JSON.stringify({
-          walletAddress: walletToConnect
+          walletAddress: address
         })
       })
       
       setUserId(response.id)
       setUsername(response.username)
       setAvatarColor(response.avatarColor)
-      setWalletAddress(walletToConnect)
+      setWalletAddress(address)
       setStatus("connected")
+      setError(null)
+    } catch (error) {
+      console.error('Failed to connect to backend:', error)
+      setError('Failed to connect wallet to backend')
+      setStatus("error")
+      throw error
+    }
+  }
+  
+  // General connect function that uses a provided address or generates one
+  const connect = async (address?: string) => {
+    if (!address) {
+      setError('No wallet address provided')
+      return
+    }
+    
+    try {
+      setStatus("connecting")
+      setError(null)
+      await connectToBackend(address)
     } catch (error) {
       console.error('Failed to connect wallet:', error)
-      setStatus("disconnected")
+      setError(error instanceof Error ? error.message : 'Unknown error connecting wallet')
+      setStatus("error")
     }
   }
   
   // Function to disconnect the wallet
   const disconnect = () => {
-    // Disconnect Web3Modal if it's active
-    disconnectWeb3()
-    
     // Reset local state
     setUserId(null)
     setUsername(null)
     setAvatarColor(null)
     setWalletAddress(null)
     setStatus("disconnected")
+    setError(null)
   }
   
   // Calculate shortened address for display
@@ -108,7 +178,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         userId,
         username,
         avatarColor,
+        error,
         connect,
+        connectMetaMask,
+        generateNewWallet,
+        importWalletFromMnemonic,
+        importWalletFromPrivateKey,
         disconnect
       }}
     >
