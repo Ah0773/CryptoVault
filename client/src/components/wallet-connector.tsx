@@ -15,6 +15,7 @@ import { DialogDescription } from "@/components/ui/dialog";
 import { DialogHeader } from "@/components/ui/dialog";
 import { DialogTitle } from "@/components/ui/dialog";
 import WalletGenerator from "@/components/wallet-generator";
+import SavedWallets from "@/components/saved-wallets";
 import NetworkSelector from "@/components/network-selector";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -26,7 +27,8 @@ import {
   Copy, 
   Settings, 
   BarChart3, 
-  CreditCard
+  CreditCard,
+  KeyRound
 } from "lucide-react"
 
 export default function WalletConnector() {
@@ -47,6 +49,7 @@ export default function WalletConnector() {
   
   const [showWalletOptions, setShowWalletOptions] = useState(false);
   const [showWalletGenerator, setShowWalletGenerator] = useState(false);
+  const [showSavedWallets, setShowSavedWallets] = useState(false);
   
   // Show error toast if there's an error
   useEffect(() => {
@@ -93,6 +96,12 @@ export default function WalletConnector() {
   const handleImportWallet = () => {
     setShowWalletOptions(false);
     setShowWalletGenerator(true);
+  };
+  
+  // Use a saved wallet
+  const handleUseSavedWallet = () => {
+    setShowWalletOptions(false);
+    setShowSavedWallets(true);
   };
   
   // Handle external wallet connection (MetaMask)
@@ -154,6 +163,18 @@ export default function WalletConnector() {
               </Button>
               
               <Button 
+                onClick={handleUseSavedWallet}
+                variant="outline"
+                className="flex justify-between items-center h-14"
+              >
+                <span className="flex items-center">
+                  <KeyRound className="h-5 w-5 mr-2" />
+                  Use Saved Wallet
+                </span>
+                <ArrowRight className="h-5 w-5" />
+              </Button>
+              
+              <Button 
                 onClick={handleExternalWalletConnect}
                 variant="outline"
                 className="flex justify-between items-center h-14"
@@ -173,6 +194,12 @@ export default function WalletConnector() {
           open={showWalletGenerator}
           onClose={() => setShowWalletGenerator(false)}
           onWalletCreated={handleWalletCreated}
+        />
+        
+        {/* Saved Wallets Dialog */}
+        <SavedWallets
+          open={showSavedWallets}
+          onClose={() => setShowSavedWallets(false)}
         />
       </>
     );
@@ -276,6 +303,12 @@ export default function WalletConnector() {
         open={showWalletGenerator}
         onClose={() => setShowWalletGenerator(false)}
         onWalletCreated={handleWalletCreated}
+      />
+      
+      {/* Saved Wallets Dialog */}
+      <SavedWallets
+        open={showSavedWallets}
+        onClose={() => setShowSavedWallets(false)}
       />
     </div>
   );

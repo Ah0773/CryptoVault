@@ -23,20 +23,22 @@ export function shortenAddress(address: string): string {
 
 // Connect to wallet
 export const connectWallet = async (): Promise<string> => {
-  // In a real application, this would use window.ethereum or a similar provider
   try {
-    // Mock wallet connection
-    // In a real app, this would be:
-    // const provider = new ethers.providers.Web3Provider(window.ethereum);
-    // await provider.send("eth_requestAccounts", []);
-    // const signer = provider.getSigner();
-    // const address = await signer.getAddress();
+    if (!window.ethereum) {
+      throw new Error("MetaMask not found. Please install MetaMask.");
+    }
     
-    // For now, just return a mock address
-    return "0x7a235de1";
+    // Request account access
+    const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+    
+    if (accounts && accounts.length > 0) {
+      return accounts[0]; // Return the first account address
+    } else {
+      throw new Error("No accounts found");
+    }
   } catch (error) {
     console.error("Error connecting to wallet:", error);
-    throw new Error("Failed to connect wallet");
+    throw new Error(error instanceof Error ? error.message : "Failed to connect wallet");
   }
 };
 

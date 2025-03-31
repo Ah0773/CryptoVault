@@ -38,7 +38,7 @@ export const CHAIN_CONFIGS: Record<NetworkName, ChainConfig> = {
       symbol: 'ETH',
       decimals: 18
     },
-    rpcUrls: ['https://eth.llamarpc.com', 'https://cloudflare-eth.com'],
+    rpcUrls: ['https://eth.public-rpc.com', 'https://rpc.ankr.com/eth'],
     blockExplorerUrls: ['https://etherscan.io'],
     iconUrl: 'https://cryptologos.cc/logos/ethereum-eth-logo.png',
     testnet: false
@@ -51,7 +51,7 @@ export const CHAIN_CONFIGS: Record<NetworkName, ChainConfig> = {
       symbol: 'MATIC',
       decimals: 18
     },
-    rpcUrls: ['https://polygon-rpc.com'],
+    rpcUrls: ['https://polygon.llamarpc.com', 'https://rpc.ankr.com/polygon'],
     blockExplorerUrls: ['https://polygonscan.com'],
     iconUrl: 'https://cryptologos.cc/logos/polygon-matic-logo.png',
     testnet: false
@@ -64,7 +64,7 @@ export const CHAIN_CONFIGS: Record<NetworkName, ChainConfig> = {
       symbol: 'BNB',
       decimals: 18
     },
-    rpcUrls: ['https://bsc-dataseed.binance.org'],
+    rpcUrls: ['https://bsc-dataseed1.binance.org', 'https://bsc-dataseed2.binance.org'],
     blockExplorerUrls: ['https://bscscan.com'],
     iconUrl: 'https://cryptologos.cc/logos/bnb-bnb-logo.png',
     testnet: false

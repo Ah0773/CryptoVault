@@ -52,7 +52,7 @@ const DEFAULT_PRICES: Record<string, number> = {
 
 const WalletContext = createContext<WalletContextType | undefined>(undefined)
 
-export function WalletProvider({ children }: { children: ReactNode }) {
+export const WalletProvider = ({ children }: { children: ReactNode }) => {
   // Connection states
   const [status, setStatus] = useState<WalletStatus>("disconnected")
   const [userId, setUserId] = useState<number | null>(null)
