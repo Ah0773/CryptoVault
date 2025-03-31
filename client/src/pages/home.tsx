@@ -77,9 +77,9 @@ export default function Home() {
         <Header />
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex items-center justify-center">
           <div className="text-center">
-            <h2 className="text-2xl font-display font-bold mb-4">Welcome to NFT Vault</h2>
+            <h2 className="text-2xl font-display font-bold mb-4">Welcome to MoonVault</h2>
             <p className="mb-6 text-gray-600 max-w-md mx-auto">
-              Connect your wallet to view and manage your NFT collection
+              Connect your wallet to view and manage your crypto & NFT collection
             </p>
           </div>
         </main>

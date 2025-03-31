@@ -12,10 +12,10 @@ if (!projectId) {
 
 // Configure the metadata for the Web3Modal
 const metadata = {
-  name: 'NFT Vault',
-  description: 'A secure wallet for your NFT collection',
-  url: typeof window !== 'undefined' ? window.location.origin : 'https://nft-vault.app',
-  icons: [`${typeof window !== 'undefined' ? window.location.origin : ''}/icon.png`]
+  name: 'MoonVault',
+  description: 'A secure multi-chain wallet for your crypto & NFT collection',
+  url: typeof window !== 'undefined' ? window.location.origin : 'https://moonvault.app',
+  icons: [`${typeof window !== 'undefined' ? window.location.origin : ''}/moonvault-logo.svg`]
 }
 
 // Create wagmi config with default settings for Web3Modal

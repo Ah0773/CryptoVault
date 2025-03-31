@@ -20,7 +20,7 @@ export function MobileNav() {
     <>
       {/* Top Mobile Navigation */}
       <div className="md:hidden bg-white border-b border-gray-200 py-3 px-4 flex items-center justify-between">
-        <h1 className="text-xl font-bold text-primary">NFT Vault</h1>
+        <h1 className="text-xl font-bold text-primary">MoonVault</h1>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <button className="text-gray-700">
@@ -30,7 +30,7 @@ export function MobileNav() {
           <SheetContent side="left" className="p-0">
             <div className="flex flex-col h-full">
               <div className="p-6">
-                <h1 className="text-2xl font-bold text-primary">NFT Vault</h1>
+                <h1 className="text-2xl font-bold text-primary">MoonVault</h1>
               </div>
               <nav className="mt-6 flex-1">
                 <ul>

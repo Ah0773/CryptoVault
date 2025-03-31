@@ -16,7 +16,7 @@ export default function Sidebar() {
   return (
     <aside className="bg-white border-r border-gray-200 w-full md:w-64 md:flex md:flex-col md:min-h-screen hidden md:block">
       <div className="p-6">
-        <h1 className="text-2xl font-bold text-primary">NFT Vault</h1>
+        <h1 className="text-2xl font-bold text-primary">MoonVault</h1>
       </div>
       <nav className="mt-6 flex-1">
         <ul>
