@@ -1,167 +1,160 @@
-import { Nft } from "@shared/schema";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { NftWithCollection } from "@shared/schema";
 import { Button } from "@/components/ui/button";
-import { useTransactions } from "@/hooks/use-transactions";
+import { useQuery } from "@tanstack/react-query";
+import { getNftAttributes, formatRelativeTime, formatShortAddress } from "@/lib/nft-data";
+import { useWallet } from "@/lib/wallet.tsx";
+import { Skeleton } from "@/components/ui/skeleton";
 
-interface NFTDetailModalProps {
-  nft: Nft;
+interface NftDetailModalProps {
+  nft: NftWithCollection;
+  open: boolean;
   onClose: () => void;
-  onToggleFavorite: (id: number) => void;
 }
 
-export default function NFTDetailModal({ nft, onClose, onToggleFavorite }: NFTDetailModalProps) {
-  const { 
-    getTransactionsForNft, 
-    formatTransactionTime, 
-    getTransactionTypeInfo 
-  } = useTransactions();
+export default function NftDetailModal({ nft, open, onClose }: NftDetailModalProps) {
+  const { walletAddress } = useWallet();
   
-  const { data: transactions = [] } = getTransactionsForNft(nft.id);
+  // Get transactions for this NFT
+  const { data: transactions = [], isLoading: isLoadingTransactions } = useQuery({
+    queryKey: [`/api/nft/${nft.id}/transactions`],
+    enabled: open,
+  });
+
+  // Calculate acquisition date
+  const acquisitionDate = nft.acquiredAt ? new Date(nft.acquiredAt) : null;
+  const formattedAcquisitionDate = acquisitionDate 
+    ? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(acquisitionDate)
+    : 'Unknown';
+  
+  // Get attributes from metadata
+  const attributes = getNftAttributes(nft);
   
   return (
-    <Dialog open={true} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-3xl p-0 overflow-auto max-h-[90vh]">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
-          <div className="md:col-span-1">
-            <div className="relative">
-              {nft.mediaType === 'video' ? (
-                <div className="w-full aspect-square flex items-center justify-center bg-gray-800 rounded-lg">
-                  <i className="fas fa-film text-5xl text-white"></i>
+    <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-xl font-display font-bold">NFT Details</DialogTitle>
+        </DialogHeader>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div>
+            <div className="bg-gray-100 rounded-xl overflow-hidden">
+              <img 
+                src={nft.imageUrl} 
+                alt={nft.name} 
+                className="w-full h-auto"
+              />
+            </div>
+            
+            <div className="mt-6 bg-gray-50 rounded-xl p-4">
+              <h4 className="font-medium text-gray-900 mb-3">Provenance</h4>
+              <div className="space-y-2">
+                <div className="flex items-center">
+                  <div className="w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center">
+                    <i className='bx bx-link text-sm text-gray-500'></i>
+                  </div>
+                  <a href="#" className="ml-2 text-sm text-primary hover:underline">View on Etherscan</a>
                 </div>
-              ) : (
-                <img src={nft.imageUrl} alt={nft.name} className="w-full rounded-lg" />
-              )}
-              <div className="absolute top-2 right-2 bg-white/90 px-2 py-1 rounded-full text-xs font-medium">
-                #{nft.tokenId}
+                <div className="flex items-center">
+                  <div className="w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center">
+                    <i className='bx bx-globe text-sm text-gray-500'></i>
+                  </div>
+                  <a href="#" className="ml-2 text-sm text-primary hover:underline">View on OpenSea</a>
+                </div>
+                <div className="flex items-center">
+                  <div className="w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center">
+                    <i className='bx bx-file text-sm text-gray-500'></i>
+                  </div>
+                  <a href="#" className="ml-2 text-sm text-primary hover:underline">IPFS Metadata</a>
+                </div>
               </div>
             </div>
           </div>
-          
-          <div className="md:col-span-1">
-            <h2 className="text-2xl font-bold">{nft.name}</h2>
-            <p className="text-gray-600 mt-1">{nft.collection}</p>
-            
-            <div className="flex items-center mt-4">
-              {/* Just a placeholder image for now */}
-              <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center">
-                <i className="fas fa-user text-gray-500"></i>
+
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <span className="bg-gray-100 text-xs font-medium px-2 py-1 rounded-full">
+                  {nft.collection.name}
+                </span>
+                <h2 className="mt-2 font-display text-2xl font-bold">{nft.name}</h2>
               </div>
-              <div className="ml-2">
-                <span className="text-xs text-gray-600">Created by</span>
-                <p className="font-medium">{nft.creatorName}</p>
-              </div>
-            </div>
-            
-            <div className="mt-6">
-              <h3 className="font-semibold">Current Price</h3>
-              <div className="flex items-center mt-1">
-                <i className="fab fa-ethereum text-gray-800 mr-2"></i>
-                <span className="text-2xl font-bold">{nft.price} ETH</span>
-                <span className="ml-2 text-gray-600">(${nft.priceUsd})</span>
+              <div className="flex items-center space-x-2">
+                <button className="text-gray-400 hover:text-gray-600 p-2">
+                  <i className='bx bx-heart'></i>
+                </button>
+                <button className="text-gray-400 hover:text-gray-600 p-2">
+                  <i className='bx bx-share-alt'></i>
+                </button>
               </div>
             </div>
-            
+
+            <div className="mb-6">
+              <div className="flex items-center mb-2">
+                <div className={`h-6 w-6 rounded-full bg-${walletAddress ? 'gradient-to-r from-purple-400 to-pink-400' : 'gray-200'} mr-2`}></div>
+                <p className="text-sm">Owned by <span className="font-medium">you</span></p>
+              </div>
+              <p className="text-sm text-gray-500">Acquired on {formattedAcquisitionDate}</p>
+            </div>
+
+            <div className="bg-gray-50 rounded-xl p-4 mb-6">
+              <div className="flex justify-between items-center mb-3">
+                <h4 className="font-medium text-gray-900">Current Value</h4>
+                <span className="text-xs text-gray-500">Last updated 2 days ago</span>
+              </div>
+              <div className="flex items-center">
+                <img 
+                  src="https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/Ethereum_logo_2014.svg/1257px-Ethereum_logo_2014.svg.png" 
+                  alt="ETH" 
+                  className="h-6 w-6 mr-2"
+                />
+                <span className="text-2xl font-display font-bold">{nft.price} ETH</span>
+                {/* This would be calculated in a real app */}
+                <span className="ml-2 text-sm text-gray-500">($124,523.50)</span>
+              </div>
+              <div className="mt-2 flex items-center text-success text-sm">
+                <i className='bx bx-up-arrow-alt'></i>
+                <span className="ml-1">+12.4% from purchase price</span>
+              </div>
+            </div>
+
             {nft.description && (
-              <div className="mt-6">
-                <h3 className="font-semibold">Description</h3>
-                <p className="mt-1 text-gray-700">{nft.description}</p>
+              <div className="mb-6">
+                <h4 className="font-medium text-gray-900 mb-3">Description</h4>
+                <p className="text-sm text-gray-600">{nft.description}</p>
               </div>
             )}
-            
-            <div className="mt-6">
-              <h3 className="font-semibold">Details</h3>
-              <div className="mt-2 grid grid-cols-2 gap-4">
-                <div>
-                  <span className="text-sm text-gray-600">Contract Address</span>
-                  <p className="font-mono text-sm truncate">{nft.contractAddress}</p>
-                </div>
-                <div>
-                  <span className="text-sm text-gray-600">Token ID</span>
-                  <p className="font-mono text-sm">{nft.tokenId}</p>
-                </div>
-                <div>
-                  <span className="text-sm text-gray-600">Token Standard</span>
-                  <p className="text-sm">{nft.tokenStandard}</p>
-                </div>
-                <div>
-                  <span className="text-sm text-gray-600">Blockchain</span>
-                  <p className="text-sm">{nft.blockchain}</p>
-                </div>
-              </div>
-            </div>
-            
-            {nft.properties && (
-              <div className="mt-6">
-                <h3 className="font-semibold">Properties</h3>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {Object.entries(nft.properties as Record<string, string>).map(([key, value]) => (
-                    <div key={key} className="bg-purple-100 rounded-lg px-3 py-1">
-                      <span className="text-xs text-gray-600">{key}</span>
-                      <p className="text-sm font-medium text-purple-700">{value}</p>
+
+            {attributes.length > 0 && (
+              <div className="mb-6">
+                <h4 className="font-medium text-gray-900 mb-3">Properties</h4>
+                <div className="grid grid-cols-3 gap-3">
+                  {attributes.map((attr, index) => (
+                    <div key={index} className="bg-primary/10 rounded-lg p-3 text-center">
+                      <p className="text-xs text-primary font-medium uppercase">{attr.trait_type}</p>
+                      <p className="text-sm font-medium mt-1">{attr.value}</p>
+                      {attr.rarity && (
+                        <p className="text-xs text-gray-500 mt-1">{attr.rarity} have this trait</p>
+                      )}
                     </div>
                   ))}
                 </div>
               </div>
             )}
-            
-            <div className="mt-8 flex space-x-3">
-              <Button className="flex-1">
-                Transfer NFT
-              </Button>
-              <Button 
-                variant="outline" 
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleFavorite(nft.id);
-                }}
-              >
-                <i className={`${nft.favorite ? 'fas' : 'far'} fa-heart`}></i>
-              </Button>
-              <Button variant="outline">
-                <i className="fas fa-share-alt"></i>
-              </Button>
+
+            <div>
+              <div className="flex space-x-3">
+                <Button className="flex-1 flex items-center justify-center">
+                  <i className='bx bx-transfer-alt mr-2'></i>
+                  Transfer
+                </Button>
+                <Button variant="outline" className="flex-1 flex items-center justify-center">
+                  <i className='bx bx-list-ul mr-2'></i>
+                  List for Sale
+                </Button>
+              </div>
             </div>
-          </div>
-        </div>
-        
-        <div className="border-t border-gray-200 p-6">
-          <h3 className="font-semibold mb-4">Transaction History</h3>
-          <div className="space-y-4">
-            {transactions.length > 0 ? (
-              transactions.map((tx) => {
-                const { icon, bgColor } = getTransactionTypeInfo(tx.type);
-                return (
-                  <div key={tx.id} className="flex items-start">
-                    <div className={`${bgColor} p-2 rounded-full mr-3`}>
-                      <i className={`fas fa-${icon} text-gray-600`}></i>
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex justify-between">
-                        <p className="font-medium">{tx.type.charAt(0).toUpperCase() + tx.type.slice(1)}</p>
-                        <span className="text-sm text-gray-500">{formatTransactionTime(tx.timestamp)}</span>
-                      </div>
-                      {tx.fromAddress && tx.toAddress && (
-                        <p className="text-sm text-gray-600 mt-1">
-                          From <span className="font-mono">{tx.fromAddress.slice(0, 6)}...{tx.fromAddress.slice(-4)}</span> to <span className="font-mono">{tx.toAddress.slice(0, 6)}...{tx.toAddress.slice(-4)}</span>
-                        </p>
-                      )}
-                      {tx.price && (
-                        <p className="text-sm text-gray-600 mt-1">
-                          {tx.type === 'purchase' ? 'Sold for ' : ''}{tx.price} ETH {tx.priceUsd ? `($${tx.priceUsd})` : ''}
-                        </p>
-                      )}
-                      {!tx.fromAddress && tx.toAddress && (
-                        <p className="text-sm text-gray-600 mt-1">
-                          By <span className="font-mono">{tx.toAddress.slice(0, 6)}...{tx.toAddress.slice(-4)}</span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              <p className="text-gray-500 text-center py-4">No transaction history available</p>
-            )}
           </div>
         </div>
       </DialogContent>

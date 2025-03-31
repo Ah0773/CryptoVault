@@ -1,65 +1,59 @@
-import { Nft } from "@shared/schema";
-import { useState } from "react";
-import NFTDetailModal from "./nft-detail-modal";
+import { NftWithCollection } from "@shared/schema";
+import { Card, CardContent } from "@/components/ui/card";
+import { formatRelativeTime } from "@/lib/nft-data";
 
-interface NFTCardProps {
-  nft: Nft;
-  onToggleFavorite: (id: number) => void;
+interface NftCardProps {
+  nft: NftWithCollection;
+  onView: () => void;
 }
 
-export default function NFTCard({ nft, onToggleFavorite }: NFTCardProps) {
-  const [showModal, setShowModal] = useState(false);
-  
+export default function NftCard({ nft, onView }: NftCardProps) {
   return (
-    <>
-      <div 
-        className="nft-card bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow border border-gray-100 cursor-pointer"
-        onClick={() => setShowModal(true)}
-      >
-        <div className="relative">
-          {nft.mediaType === 'video' ? (
-            <div className="w-full aspect-square flex items-center justify-center bg-gray-800">
-              <i className="fas fa-film text-5xl text-white"></i>
-            </div>
-          ) : (
-            <img 
-              src={nft.imageUrl} 
-              alt={nft.name} 
-              className="w-full aspect-square object-cover" 
-            />
-          )}
-          <div className="absolute top-2 right-2 bg-white/90 px-2 py-1 rounded-full text-xs font-medium">
-            #{nft.tokenId}
-          </div>
-          {nft.mediaType !== 'image' && (
-            <div className="absolute top-2 left-2 bg-pink-500 px-2 py-1 rounded-full text-xs font-medium text-white">
-              {nft.mediaType === 'video' ? 'Video' : '3D'}
-            </div>
-          )}
-        </div>
-        <div className="p-4">
-          <h3 className="font-bold">{nft.name}</h3>
-          <p className="text-sm text-gray-600 mt-1">{nft.collection}</p>
-          <div className="flex justify-between items-center mt-3">
-            <div className="flex items-center">
-              {/* Just a placeholder image for now */}
-              <div className="w-6 h-6 rounded-full bg-gray-200 flex items-center justify-center">
-                <i className="fas fa-user text-xs text-gray-500"></i>
-              </div>
-              <span className="text-xs text-gray-600 ml-1">{nft.creatorName}</span>
-            </div>
-            <span className="text-sm font-medium">{nft.price} ETH</span>
-          </div>
+    <Card className="overflow-hidden hover:shadow-md transition-shadow duration-300">
+      <div className="relative aspect-square">
+        <img 
+          src={nft.imageUrl} 
+          alt={nft.name} 
+          className="w-full h-full object-cover"
+        />
+        <div className="absolute top-3 right-3">
+          <span className="bg-white/90 text-xs font-medium px-2 py-1 rounded-full">
+            {nft.collection.name}
+          </span>
         </div>
       </div>
-      
-      {showModal && (
-        <NFTDetailModal 
-          nft={nft} 
-          onClose={() => setShowModal(false)}
-          onToggleFavorite={onToggleFavorite}
-        />
-      )}
-    </>
+      <CardContent className="p-4">
+        <div className="flex justify-between items-start">
+          <div>
+            <h4 className="font-display font-bold">{nft.name}</h4>
+            <p className="text-sm text-gray-500">Token ID: {nft.tokenId}</p>
+          </div>
+          <div className="flex items-center">
+            <img 
+              src="https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/Ethereum_logo_2014.svg/1257px-Ethereum_logo_2014.svg.png" 
+              alt="ETH" 
+              className="h-4 w-4 mr-1"
+            />
+            <span className="font-medium">{nft.price}</span>
+          </div>
+        </div>
+        <div className="mt-4 flex justify-between items-center">
+          <button 
+            className="text-primary text-sm font-medium hover:underline"
+            onClick={onView}
+          >
+            View Details
+          </button>
+          <div className="flex items-center">
+            <button className="text-gray-400 hover:text-gray-600">
+              <i className='bx bx-heart'></i>
+            </button>
+            <button className="text-gray-400 hover:text-gray-600 ml-2">
+              <i className='bx bx-share-alt'></i>
+            </button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

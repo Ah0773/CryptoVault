@@ -1,152 +1,242 @@
 import { useState } from "react";
-import WalletConnector from "@/components/wallet-connector";
-import NFTCard from "@/components/nft-card";
-import { useNFTCollection } from "@/hooks/use-nft-collection";
-import { NFTFilter, NFTSort } from "@shared/schema";
+import { useQuery } from "@tanstack/react-query";
+import Header from "@/components/layout/header";
+import MobileNavigation from "@/components/layout/mobile-navigation";
+import NftCard from "@/components/nft-card";
+import StatCard from "@/components/stat-card";
+import TransactionTable from "@/components/transaction-table";
+import NftDetailModal from "@/components/nft-detail-modal";
+import { useWallet } from "@/lib/wallet.tsx";
+import { NftWithCollection } from "@shared/schema";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Home() {
+  const { userId, status } = useWallet();
+  const { toast } = useToast();
+  
+  // State for search and filtering
+  const [searchQuery, setSearchQuery] = useState("");
+  const [collectionFilter, setCollectionFilter] = useState("all");
+  
+  // State for NFT detail modal
+  const [selectedNft, setSelectedNft] = useState<NftWithCollection | null>(null);
+  
+  // Fetch NFT data
   const { 
-    nfts, 
-    isLoading, 
-    filter, 
-    sort, 
-    handleFilterChange, 
-    handleSortChange, 
-    toggleFavorite 
-  } = useNFTCollection();
+    data: nfts = [], 
+    isLoading: isLoadingNfts,
+    error: nftsError
+  } = useQuery({
+    queryKey: userId ? [`/api/nfts/${userId}`] : null,
+    enabled: status === "connected" && !!userId
+  });
+  
+  // Fetch user stats
+  const { 
+    data: stats,
+    isLoading: isLoadingStats,
+  } = useQuery({
+    queryKey: userId ? [`/api/user/${userId}/stats`] : null,
+    enabled: status === "connected" && !!userId
+  });
+  
+  // Fetch collections for filter
+  const { data: collections = [] } = useQuery({
+    queryKey: ["/api/collections"],
+    enabled: status === "connected"
+  });
+  
+  // Handle NFT card click to show details
+  const handleViewNftDetails = (nft: NftWithCollection) => {
+    setSelectedNft(nft);
+  };
+  
+  // Filter NFTs based on search and collection filter
+  const filteredNfts = nfts.filter((nft: NftWithCollection) => {
+    const matchesSearch = searchQuery === "" || 
+      nft.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      nft.collection.name.toLowerCase().includes(searchQuery.toLowerCase());
+      
+    const matchesCollection = collectionFilter === "all" || 
+      nft.collection.id.toString() === collectionFilter;
+      
+    return matchesSearch && matchesCollection;
+  });
+  
+  // Group NFTs by "featured" and "recent"
+  const featuredNfts = filteredNfts.slice(0, 4);
+  const recentNfts = filteredNfts.slice(4, 6); // Just show two more as recent
+  
+  // Show message if wallet is not connected
+  if (status !== "connected") {
+    return (
+      <div className="min-h-screen flex flex-col">
+        <Header />
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex items-center justify-center">
+          <div className="text-center">
+            <h2 className="text-2xl font-display font-bold mb-4">Welcome to NFT Vault</h2>
+            <p className="mb-6 text-gray-600 max-w-md mx-auto">
+              Connect your wallet to view and manage your NFT collection
+            </p>
+          </div>
+        </main>
+      </div>
+    );
+  }
   
   return (
-    <main className="flex-1 p-6 pb-20 md:pb-6">
-      {/* Header */}
-      <header className="mb-8">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-          <div>
-            <h2 className="text-2xl font-bold text-gray-900">My NFT Collection</h2>
-            <p className="text-gray-600 mt-1">Manage and view your digital assets</p>
-          </div>
-          
-          <WalletConnector />
-        </div>
-      </header>
+    <div className="min-h-screen flex flex-col">
+      <Header />
       
-      {/* Filter and Sort */}
-      <div className="mb-6 flex flex-col md:flex-row md:justify-between md:items-center space-y-4 md:space-y-0">
-        <div className="flex space-x-2 overflow-x-auto pb-2">
-          <FilterButton 
-            label="All NFTs" 
-            active={filter === 'all'} 
-            onClick={() => handleFilterChange('all')} 
-          />
-          <FilterButton 
-            label="Images" 
-            active={filter === 'image'} 
-            onClick={() => handleFilterChange('image')} 
-          />
-          <FilterButton 
-            label="Videos" 
-            active={filter === 'video'} 
-            onClick={() => handleFilterChange('video')} 
-          />
-          <FilterButton 
-            label="3D Art" 
-            active={filter === '3d'} 
-            onClick={() => handleFilterChange('3d')} 
-          />
-        </div>
-        <div className="flex items-center space-x-2">
-          <span className="text-gray-600 text-sm">Sort by:</span>
-          <select 
-            className="border border-gray-300 rounded-lg py-2 px-3 text-sm bg-white"
-            value={sort}
-            onChange={(e) => handleSortChange(e.target.value as NFTSort)}
-          >
-            <option value="recent">Recently Added</option>
-            <option value="oldest">Oldest First</option>
-            <option value="highToLow">Value: High to Low</option>
-            <option value="lowToHigh">Value: Low to High</option>
-          </select>
-        </div>
-      </div>
-      
-      {/* NFT Collection */}
-      {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {[...Array(8)].map((_, index) => (
-            <div 
-              key={index} 
-              className="bg-white rounded-xl overflow-hidden shadow-sm border border-gray-100 animate-pulse"
-            >
-              <div className="bg-gray-200 w-full aspect-square"></div>
-              <div className="p-4 space-y-3">
-                <div className="h-4 bg-gray-200 rounded w-3/4"></div>
-                <div className="h-3 bg-gray-200 rounded w-1/2"></div>
-                <div className="flex justify-between items-center pt-2">
-                  <div className="h-3 bg-gray-200 rounded w-1/4"></div>
-                  <div className="h-3 bg-gray-200 rounded w-1/4"></div>
-                </div>
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Dashboard Overview */}
+        <div className="mb-8">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6">
+            <div>
+              <h2 className="font-display text-2xl font-bold text-gray-900">Your NFT Collection</h2>
+              <p className="mt-1 text-sm text-gray-500">Manage and view your digital collectibles</p>
+            </div>
+            <div className="mt-4 sm:mt-0 flex items-center space-x-3">
+              <div className="relative">
+                <Input
+                  type="text"
+                  placeholder="Search NFTs..."
+                  className="w-full sm:w-64 pl-10 pr-4"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                <i className='bx bx-search absolute left-3 top-2.5 text-gray-400'></i>
+              </div>
+              <div className="relative">
+                <Select value={collectionFilter} onValueChange={setCollectionFilter}>
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="All Collections" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Collections</SelectItem>
+                    {collections.map((collection: any) => (
+                      <SelectItem key={collection.id} value={collection.id.toString()}>
+                        {collection.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
-          ))}
-        </div>
-      ) : nfts.length > 0 ? (
-        <div id="nft-collection" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {nfts.map((nft) => (
-            <NFTCard 
-              key={nft.id} 
-              nft={nft} 
-              onToggleFavorite={toggleFavorite}
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="text-center py-12">
-          <div className="mx-auto w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-            <i className="fas fa-image text-3xl text-gray-400"></i>
           </div>
-          <h3 className="text-lg font-medium text-gray-900">No NFTs Found</h3>
-          <p className="mt-1 text-gray-500">
-            Connect your wallet to view your NFT collection.
-          </p>
+
+          {/* Stats Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+            <StatCard 
+              title="Total NFTs" 
+              value={stats?.totalNfts || 0} 
+              isLoading={isLoadingStats} 
+            />
+            <StatCard 
+              title="Collections" 
+              value={stats?.collections || 0} 
+              isLoading={isLoadingStats} 
+            />
+            <StatCard 
+              title="Floor Value (ETH)" 
+              value={stats?.floorValue || "0"} 
+              isLoading={isLoadingStats} 
+            />
+            <StatCard 
+              title="Last Transaction" 
+              value={stats?.lastTransaction || "Never"} 
+              isLoading={isLoadingStats} 
+              isText
+            />
+          </div>
         </div>
-      )}
+
+        {/* NFT Grid */}
+        <div>
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="font-display text-lg font-bold">Featured NFTs</h3>
+            <div className="flex space-x-2">
+              <button className="bg-gray-200 hover:bg-gray-300 p-2 rounded-lg">
+                <i className='bx bx-grid text-gray-700'></i>
+              </button>
+              <button className="bg-white p-2 rounded-lg border border-gray-200">
+                <i className='bx bx-list-ul text-gray-700'></i>
+              </button>
+            </div>
+          </div>
+
+          {isLoadingNfts ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {[1, 2, 3, 4].map(i => (
+                <div key={i} className="animate-pulse bg-white rounded-xl overflow-hidden shadow-sm border border-gray-100 h-[360px]">
+                  <div className="bg-gray-200 h-64"></div>
+                  <div className="p-4">
+                    <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
+                    <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : nftsError ? (
+            <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg">
+              Failed to load NFTs. Please try again.
+            </div>
+          ) : featuredNfts.length === 0 ? (
+            <div className="bg-gray-50 border border-gray-200 text-gray-700 p-8 rounded-lg text-center">
+              <i className='bx bx-image text-4xl mb-2'></i>
+              <h4 className="font-medium mb-2">No NFTs Found</h4>
+              <p className="text-sm text-gray-500 mb-4">
+                {searchQuery || collectionFilter !== "all" 
+                  ? "No NFTs match your search criteria." 
+                  : "You don't have any NFTs in your collection yet."}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {featuredNfts.map((nft: NftWithCollection) => (
+                <NftCard 
+                  key={nft.id}
+                  nft={nft}
+                  onView={() => handleViewNftDetails(nft)}
+                />
+              ))}
+            </div>
+          )}
+
+          {recentNfts.length > 0 && (
+            <div className="mt-10 mb-6">
+              <h3 className="font-display text-lg font-bold mb-6">Recent Additions</h3>
+              
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {recentNfts.map((nft: NftWithCollection) => (
+                  <NftCard 
+                    key={nft.id}
+                    nft={nft}
+                    onView={() => handleViewNftDetails(nft)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Transaction History */}
+        <TransactionTable userId={userId!} />
+      </main>
       
-      {/* Pagination */}
-      {nfts.length > 0 && (
-        <div className="mt-8 flex justify-center">
-          <nav className="flex items-center space-x-2">
-            <button className="px-3 py-1 rounded border border-gray-300 bg-white text-gray-500">
-              <i className="fas fa-chevron-left"></i>
-            </button>
-            <button className="px-3 py-1 rounded border border-primary bg-primary text-white">1</button>
-            <button className="px-3 py-1 rounded border border-gray-300 bg-white text-gray-700">2</button>
-            <button className="px-3 py-1 rounded border border-gray-300 bg-white text-gray-700">3</button>
-            <button className="px-3 py-1 rounded border border-gray-300 bg-white text-gray-500">
-              <i className="fas fa-chevron-right"></i>
-            </button>
-          </nav>
-        </div>
+      <MobileNavigation />
+      
+      {/* NFT Detail Modal */}
+      {selectedNft && (
+        <NftDetailModal
+          nft={selectedNft}
+          open={!!selectedNft}
+          onClose={() => setSelectedNft(null)}
+        />
       )}
-    </main>
-  );
-}
-
-interface FilterButtonProps {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-}
-
-function FilterButton({ label, active, onClick }: FilterButtonProps) {
-  return (
-    <button
-      className={`px-4 py-2 rounded-lg text-sm ${
-        active 
-          ? "bg-primary text-white" 
-          : "bg-white text-gray-700 hover:bg-gray-50"
-      }`}
-      onClick={onClick}
-    >
-      {label}
-    </button>
+    </div>
   );
 }

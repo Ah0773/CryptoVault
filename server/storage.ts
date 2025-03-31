@@ -1,73 +1,79 @@
 import { 
   users, 
+  collections, 
   nfts, 
-  transactions,
-  wallets,
+  transactions, 
   type User, 
   type InsertUser,
+  type Collection,
+  type InsertCollection,
   type Nft,
   type InsertNft,
   type Transaction,
   type InsertTransaction,
-  type Wallet,
-  type InsertWallet,
-  type NFTFilter,
-  type NFTSort
+  type NftWithCollection,
+  type TransactionWithDetails
 } from "@shared/schema";
 
 export interface IStorage {
   // User methods
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByWalletAddress(walletAddress: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   
+  // Collection methods
+  getCollection(id: number): Promise<Collection | undefined>;
+  getCollectionBySymbol(symbol: string): Promise<Collection | undefined>;
+  getCollections(): Promise<Collection[]>;
+  createCollection(collection: InsertCollection): Promise<Collection>;
+  
   // NFT methods
-  getNfts(filter: NFTFilter, sort: NFTSort): Promise<Nft[]>;
-  getNftById(id: number): Promise<Nft | undefined>;
-  getNftsByOwnerId(ownerId: number): Promise<Nft[]>;
+  getNft(id: number): Promise<Nft | undefined>;
+  getNftWithCollection(id: number): Promise<NftWithCollection | undefined>;
+  getNftsByOwner(ownerId: number): Promise<NftWithCollection[]>;
+  getNftsByCollection(collectionId: number): Promise<Nft[]>;
   createNft(nft: InsertNft): Promise<Nft>;
-  updateNft(id: number, nft: Partial<InsertNft>): Promise<Nft | undefined>;
-  toggleFavorite(id: number): Promise<Nft | undefined>;
-  getFavorites(userId: number): Promise<Nft[]>;
   
   // Transaction methods
-  getTransactions(): Promise<Transaction[]>;
-  getTransactionsByUserId(userId: number): Promise<Transaction[]>;
-  getTransactionsByNftId(nftId: number): Promise<Transaction[]>;
+  getTransaction(id: number): Promise<Transaction | undefined>;
+  getTransactionsByNft(nftId: number): Promise<Transaction[]>;
+  getTransactionsByUser(userId: number): Promise<TransactionWithDetails[]>;
   createTransaction(transaction: InsertTransaction): Promise<Transaction>;
   
-  // Wallet methods
-  getWalletByUserId(userId: number): Promise<Wallet | undefined>;
-  createWallet(wallet: InsertWallet): Promise<Wallet>;
-  updateWallet(id: number, wallet: Partial<InsertWallet>): Promise<Wallet | undefined>;
-  connectWallet(address: string, userId: number): Promise<Wallet | undefined>;
-  disconnectWallet(userId: number): Promise<void>;
+  // Dashboard stats
+  getUserStats(userId: number): Promise<{
+    totalNfts: number;
+    collections: number;
+    floorValue: string;
+    lastTransaction: string;
+  }>;
 }
 
 export class MemStorage implements IStorage {
   private users: Map<number, User>;
+  private collections: Map<number, Collection>;
   private nfts: Map<number, Nft>;
   private transactions: Map<number, Transaction>;
-  private wallets: Map<number, Wallet>;
   
-  private userCurrentId: number;
-  private nftCurrentId: number;
-  private transactionCurrentId: number;
-  private walletCurrentId: number;
+  userIdCounter: number;
+  collectionIdCounter: number;
+  nftIdCounter: number;
+  transactionIdCounter: number;
 
   constructor() {
     this.users = new Map();
+    this.collections = new Map();
     this.nfts = new Map();
     this.transactions = new Map();
-    this.wallets = new Map();
     
-    this.userCurrentId = 1;
-    this.nftCurrentId = 1;
-    this.transactionCurrentId = 1;
-    this.walletCurrentId = 1;
+    this.userIdCounter = 1;
+    this.collectionIdCounter = 1;
+    this.nftIdCounter = 1;
+    this.transactionIdCounter = 1;
     
-    // Initialize with demo data
-    this.initializeDemoData();
+    // Add default data for development
+    this.initializeDefaultData();
   }
 
   // User methods
@@ -80,448 +86,385 @@ export class MemStorage implements IStorage {
       (user) => user.username === username,
     );
   }
+  
+  async getUserByWalletAddress(walletAddress: string): Promise<User | undefined> {
+    return Array.from(this.users.values()).find(
+      (user) => user.walletAddress.toLowerCase() === walletAddress.toLowerCase(),
+    );
+  }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = this.userCurrentId++;
-    const user: User = { ...insertUser, id };
+    const id = this.userIdCounter++;
+    const createdAt = new Date();
+    const user: User = { ...insertUser, id, createdAt };
     this.users.set(id, user);
     return user;
   }
   
-  // NFT methods
-  async getNfts(filter: NFTFilter, sort: NFTSort): Promise<Nft[]> {
-    let nfts = Array.from(this.nfts.values());
-    
-    // Apply filter
-    if (filter !== 'all') {
-      nfts = nfts.filter(nft => nft.mediaType === filter);
-    }
-    
-    // Apply sort
-    switch (sort) {
-      case 'recent':
-        // For demo purposes, we'll use ID as a proxy for recency
-        nfts.sort((a, b) => b.id - a.id);
-        break;
-      case 'oldest':
-        nfts.sort((a, b) => a.id - b.id);
-        break;
-      case 'highToLow':
-        nfts.sort((a, b) => {
-          const priceA = parseFloat(a.price || '0');
-          const priceB = parseFloat(b.price || '0');
-          return priceB - priceA;
-        });
-        break;
-      case 'lowToHigh':
-        nfts.sort((a, b) => {
-          const priceA = parseFloat(a.price || '0');
-          const priceB = parseFloat(b.price || '0');
-          return priceA - priceB;
-        });
-        break;
-    }
-    
-    return nfts;
+  // Collection methods
+  async getCollection(id: number): Promise<Collection | undefined> {
+    return this.collections.get(id);
   }
   
-  async getNftById(id: number): Promise<Nft | undefined> {
+  async getCollectionBySymbol(symbol: string): Promise<Collection | undefined> {
+    return Array.from(this.collections.values()).find(
+      (collection) => collection.symbol === symbol,
+    );
+  }
+  
+  async getCollections(): Promise<Collection[]> {
+    return Array.from(this.collections.values());
+  }
+  
+  async createCollection(insertCollection: InsertCollection): Promise<Collection> {
+    const id = this.collectionIdCounter++;
+    const createdAt = new Date();
+    const collection: Collection = { ...insertCollection, id, createdAt };
+    this.collections.set(id, collection);
+    return collection;
+  }
+  
+  // NFT methods
+  async getNft(id: number): Promise<Nft | undefined> {
     return this.nfts.get(id);
   }
   
-  async getNftsByOwnerId(ownerId: number): Promise<Nft[]> {
+  async getNftWithCollection(id: number): Promise<NftWithCollection | undefined> {
+    const nft = this.nfts.get(id);
+    if (!nft) return undefined;
+    
+    const collection = this.collections.get(nft.collectionId);
+    if (!collection) return undefined;
+    
+    return {
+      ...nft,
+      collection,
+    };
+  }
+  
+  async getNftsByOwner(ownerId: number): Promise<NftWithCollection[]> {
+    const ownerNfts = Array.from(this.nfts.values()).filter(
+      (nft) => nft.ownerId === ownerId
+    );
+    
+    return ownerNfts.map(nft => {
+      const collection = this.collections.get(nft.collectionId)!;
+      return {
+        ...nft,
+        collection,
+      };
+    });
+  }
+  
+  async getNftsByCollection(collectionId: number): Promise<Nft[]> {
     return Array.from(this.nfts.values()).filter(
-      (nft) => nft.ownerId === ownerId,
+      (nft) => nft.collectionId === collectionId
     );
   }
   
   async createNft(insertNft: InsertNft): Promise<Nft> {
-    const id = this.nftCurrentId++;
-    const nft: Nft = { ...insertNft, id };
+    const id = this.nftIdCounter++;
+    const createdAt = new Date();
+    const nft: Nft = { ...insertNft, id, createdAt };
     this.nfts.set(id, nft);
     return nft;
   }
   
-  async updateNft(id: number, nftUpdate: Partial<InsertNft>): Promise<Nft | undefined> {
-    const nft = this.nfts.get(id);
-    if (!nft) return undefined;
-    
-    const updatedNft = { ...nft, ...nftUpdate };
-    this.nfts.set(id, updatedNft);
-    return updatedNft;
-  }
-  
-  async toggleFavorite(id: number): Promise<Nft | undefined> {
-    const nft = this.nfts.get(id);
-    if (!nft) return undefined;
-    
-    const updatedNft = { ...nft, favorite: !nft.favorite };
-    this.nfts.set(id, updatedNft);
-    return updatedNft;
-  }
-  
-  async getFavorites(userId: number): Promise<Nft[]> {
-    return Array.from(this.nfts.values()).filter(
-      (nft) => nft.ownerId === userId && nft.favorite === true,
-    );
-  }
-  
   // Transaction methods
-  async getTransactions(): Promise<Transaction[]> {
-    return Array.from(this.transactions.values()).sort((a, b) => {
-      return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+  async getTransaction(id: number): Promise<Transaction | undefined> {
+    return this.transactions.get(id);
+  }
+  
+  async getTransactionsByNft(nftId: number): Promise<Transaction[]> {
+    return Array.from(this.transactions.values()).filter(
+      (tx) => tx.nftId === nftId
+    ).sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+  }
+  
+  async getTransactionsByUser(userId: number): Promise<TransactionWithDetails[]> {
+    const user = await this.getUser(userId);
+    if (!user) return [];
+    
+    // Get all transactions involving the user's wallet address
+    const userTxs = Array.from(this.transactions.values())
+      .filter(tx => 
+        tx.fromAddress.toLowerCase() === user.walletAddress.toLowerCase() || 
+        tx.toAddress.toLowerCase() === user.walletAddress.toLowerCase()
+      )
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+    
+    // Enrich with NFT and collection data
+    return userTxs.map(tx => {
+      const nft = this.nfts.get(tx.nftId)!;
+      const collection = this.collections.get(nft.collectionId)!;
+      
+      return {
+        ...tx,
+        nft,
+        collection,
+      };
     });
   }
   
-  async getTransactionsByUserId(userId: number): Promise<Transaction[]> {
-    return Array.from(this.transactions.values())
-      .filter((tx) => tx.userId === userId)
-      .sort((a, b) => {
-        return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
-      });
-  }
-  
-  async getTransactionsByNftId(nftId: number): Promise<Transaction[]> {
-    return Array.from(this.transactions.values())
-      .filter((tx) => tx.nftId === nftId)
-      .sort((a, b) => {
-        return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
-      });
-  }
-  
   async createTransaction(insertTransaction: InsertTransaction): Promise<Transaction> {
-    const id = this.transactionCurrentId++;
-    const transaction: Transaction = { 
-      ...insertTransaction, 
-      id,
-      timestamp: insertTransaction.timestamp || new Date()
-    };
+    const id = this.transactionIdCounter++;
+    const transaction: Transaction = { ...insertTransaction, id };
     this.transactions.set(id, transaction);
     return transaction;
   }
   
-  // Wallet methods
-  async getWalletByUserId(userId: number): Promise<Wallet | undefined> {
-    return Array.from(this.wallets.values()).find(
-      (wallet) => wallet.userId === userId,
-    );
-  }
-  
-  async createWallet(insertWallet: InsertWallet): Promise<Wallet> {
-    const id = this.walletCurrentId++;
-    const wallet: Wallet = { ...insertWallet, id };
-    this.wallets.set(id, wallet);
-    return wallet;
-  }
-  
-  async updateWallet(id: number, walletUpdate: Partial<InsertWallet>): Promise<Wallet | undefined> {
-    const wallet = this.wallets.get(id);
-    if (!wallet) return undefined;
-    
-    const updatedWallet = { ...wallet, ...walletUpdate };
-    this.wallets.set(id, updatedWallet);
-    return updatedWallet;
-  }
-  
-  async connectWallet(address: string, userId: number): Promise<Wallet | undefined> {
-    // Check if wallet already exists for this user
-    let wallet = await this.getWalletByUserId(userId);
-    
-    if (wallet) {
-      // Update existing wallet
-      wallet = { 
-        ...wallet, 
-        address, 
-        isConnected: true,
-        balance: "1.245",
-        balanceUsd: "2,245.82"
+  // Dashboard stats
+  async getUserStats(userId: number): Promise<{
+    totalNfts: number;
+    collections: number;
+    floorValue: string;
+    lastTransaction: string;
+  }> {
+    const user = await this.getUser(userId);
+    if (!user) {
+      return {
+        totalNfts: 0,
+        collections: 0,
+        floorValue: "0",
+        lastTransaction: "Never",
       };
-      this.wallets.set(wallet.id, wallet);
-    } else {
-      // Create new wallet
-      wallet = await this.createWallet({
-        address,
-        userId,
-        isConnected: true,
-        balance: "1.245",
-        balanceUsd: "2,245.82"
-      });
     }
     
-    return wallet;
-  }
-  
-  async disconnectWallet(userId: number): Promise<void> {
-    const wallet = await this.getWalletByUserId(userId);
-    if (wallet) {
-      wallet.isConnected = false;
-      this.wallets.set(wallet.id, wallet);
-    }
-  }
-  
-  // Helper to initialize demo data
-  private initializeDemoData() {
-    // Create demo user
-    const user = this.createUser({ username: "demo", password: "password" });
+    const userNfts = await this.getNftsByOwner(userId);
     
-    // Sample NFT data
-    const nftData = [
+    // Get unique collection IDs
+    const collectionIds = new Set(userNfts.map(nft => nft.collectionId));
+    
+    // Calculate total floor value
+    const totalValue = userNfts.reduce((sum, nft) => {
+      const price = parseFloat(nft.price || "0");
+      return sum + price;
+    }, 0);
+    
+    // Get most recent transaction
+    const transactions = await this.getTransactionsByUser(userId);
+    const lastTx = transactions.length > 0 ? transactions[0] : null;
+    
+    let lastTransactionText = "Never";
+    if (lastTx) {
+      const daysSince = Math.floor((Date.now() - lastTx.timestamp.getTime()) / (1000 * 60 * 60 * 24));
+      if (daysSince === 0) {
+        lastTransactionText = "Today";
+      } else if (daysSince === 1) {
+        lastTransactionText = "Yesterday"; 
+      } else if (daysSince < 7) {
+        lastTransactionText = `${daysSince} days ago`;
+      } else if (daysSince < 30) {
+        const weeks = Math.floor(daysSince / 7);
+        lastTransactionText = `${weeks} week${weeks > 1 ? 's' : ''} ago`;
+      } else {
+        const months = Math.floor(daysSince / 30);
+        lastTransactionText = `${months} month${months > 1 ? 's' : ''} ago`;
+      }
+    }
+    
+    return {
+      totalNfts: userNfts.length,
+      collections: collectionIds.size,
+      floorValue: totalValue.toFixed(1),
+      lastTransaction: lastTransactionText,
+    };
+  }
+  
+  // Initialize with default data for development
+  private initializeDefaultData() {
+    // Create default user
+    const defaultUser: InsertUser = {
+      username: "demo_user",
+      password: "password123",
+      walletAddress: "0x7a69c0f994996357a5eaaa99f83a5af15dd3f4c",
+      avatarColor: "gradient-to-r from-purple-400 to-pink-400",
+    };
+    const user = this.createUser(defaultUser);
+    
+    // Create collections
+    const collections: InsertCollection[] = [
       {
-        tokenId: "1234",
-        name: "Cosmic Perspective",
-        description: "A unique digital artwork exploring the vastness of cosmic proportions through a blend of abstract and representational elements, creating a sense of wonder and perspective.",
-        collection: "CryptoArtist Collection",
-        creatorName: "@cryptoartist",
-        creatorAddress: "0x8c1d92c4",
-        imageUrl: "https://images.unsplash.com/photo-1634986666676-ec8fd927c23d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=800",
-        price: "0.25",
-        priceUsd: "450.75",
-        contractAddress: "0x8b3e3276d2",
-        tokenStandard: "ERC-721",
-        blockchain: "Ethereum",
-        properties: {
-          type: "Digital Art",
-          style: "Abstract",
-          theme: "Cosmos",
-          dimensions: "3000x3000"
-        },
-        mediaType: "image"
+        name: "CryptoPunks",
+        symbol: "PUNK",
+        description: "CryptoPunks launched as a fixed set of 10,000 items in mid-2017 and became one of the inspirations for the ERC-721 standard.",
+        contractAddress: "0xb47e3cd837ddf8e4c57f05d70ab865de6e193bbb",
       },
       {
-        tokenId: "8901",
-        name: "Digital Genesis",
-        description: "An exploration of digital creation and the genesis of virtual reality.",
-        collection: "Future Relics",
-        creatorName: "@futurist",
-        creatorAddress: "0x8d6712f3",
-        imageUrl: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=800",
-        price: "0.85",
-        priceUsd: "1530.45",
-        contractAddress: "0x9a4e5c32d1",
-        tokenStandard: "ERC-721",
-        blockchain: "Ethereum",
-        properties: {
-          type: "Digital Art",
-          style: "Futuristic",
-          theme: "Genesis",
-          dimensions: "4000x4000"
-        },
-        mediaType: "image"
+        name: "Art Blocks",
+        symbol: "BLOCKS",
+        description: "Art Blocks is a first of its kind platform focused on genuinely programmable on-demand generative content that is stored immutably on the Ethereum Blockchain.",
+        contractAddress: "0xa7d8d9ef8d8ce8992df33d8b8cf4aebabd5bd270",
       },
       {
-        tokenId: "5678",
-        name: "Neon Dreamscape",
-        description: "A vibrant neon landscape of a cyberpunk future city.",
-        collection: "Cyberpunk Series",
-        creatorName: "@neoncreator",
-        creatorAddress: "0x3f219d45",
-        imageUrl: "https://images.unsplash.com/photo-1614101595484-712541a6cf60?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=800",
-        price: "1.2",
-        priceUsd: "2160.90",
-        contractAddress: "0x7b3e6c41a2",
-        tokenStandard: "ERC-721",
-        blockchain: "Ethereum",
-        properties: {
-          type: "Digital Art",
-          style: "Cyberpunk",
-          theme: "Cityscape",
-          dimensions: "3500x3500"
-        },
-        mediaType: "image"
+        name: "Bored Apes",
+        symbol: "BAYC",
+        description: "The Bored Ape Yacht Club is a collection of 10,000 unique Bored Ape NFTs— unique digital collectibles living on the Ethereum blockchain.",
+        contractAddress: "0xbc4ca0eda7647a8ab7c2061c2e118a18a936f13d",
       },
       {
-        tokenId: "3456",
-        name: "Abstract Dimensions",
-        description: "A geometric exploration of abstract dimensions and mathematical harmony.",
-        collection: "Geometric Collection",
-        creatorName: "@geometrist",
-        creatorAddress: "0x6a983c21",
-        imageUrl: "https://images.unsplash.com/photo-1633538442832-c6b829af9bd3?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=800",
-        price: "0.45",
-        priceUsd: "810.35",
-        contractAddress: "0x5d2e7f31b4",
-        tokenStandard: "ERC-721",
-        blockchain: "Ethereum",
-        properties: {
-          type: "Digital Art",
-          style: "Geometric",
-          theme: "Abstract",
-          dimensions: "2800x2800"
-        },
-        mediaType: "image"
-      },
-      {
-        tokenId: "7890",
-        name: "Quantum Fragments",
-        description: "A visualization of quantum particles and their mysterious behavior.",
-        collection: "Digital Physics",
-        creatorName: "@quantumart",
-        creatorAddress: "0x4e3a2f15c6",
-        imageUrl: "https://images.unsplash.com/photo-1585366119957-e9730b6d0f60?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=800",
-        price: "0.65",
-        priceUsd: "1170.55",
-        contractAddress: "0x2b9c8d47e5",
-        tokenStandard: "ERC-721",
-        blockchain: "Ethereum",
-        properties: {
-          type: "Digital Art",
-          style: "Scientific",
-          theme: "Quantum",
-          dimensions: "3200x3200"
-        },
-        mediaType: "image"
-      },
-      {
-        tokenId: "2345",
-        name: "Ethereal Landscapes",
-        description: "A dreamlike vision of natural landscapes reimagined through digital art.",
-        collection: "Nature Reimagined",
-        creatorName: "@naturepixel",
-        creatorAddress: "0x9b327fe4",
-        imageUrl: "https://images.unsplash.com/photo-1598705352140-be958dc95a5c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=800",
-        price: "0.35",
-        priceUsd: "630.25",
-        contractAddress: "0x1a5c8e3f2d",
-        tokenStandard: "ERC-721",
-        blockchain: "Ethereum",
-        properties: {
-          type: "Digital Art",
-          style: "Dreamlike",
-          theme: "Nature",
-          dimensions: "3600x3600"
-        },
-        mediaType: "image"
-      },
-      {
-        tokenId: "4567",
-        name: "Hypnotic Loops",
-        description: "A mesmerizing video loop that creates a hypnotic visual experience.",
-        collection: "Motion Arts",
-        creatorName: "@motionlab",
-        creatorAddress: "0x6b274a9e3c",
-        price: "1.5",
-        priceUsd: "2700.75",
-        contractAddress: "0x3f7d2e8a1b",
-        tokenStandard: "ERC-721",
-        blockchain: "Ethereum",
-        properties: {
-          type: "Video Art",
-          style: "Looping",
-          theme: "Hypnotic",
-          duration: "00:10"
-        },
-        mediaType: "video"
-      },
-      {
-        tokenId: "6789",
-        name: "Prismatic Thoughts",
-        description: "A colorful expression of human thought patterns visualized through prismatic forms.",
-        collection: "Abstract Minds",
-        creatorName: "@mindscape",
-        creatorAddress: "0x5e2a9f7d1c",
-        imageUrl: "https://images.unsplash.com/photo-1512756290469-ec264b7fbf87?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=800",
-        price: "0.75",
-        priceUsd: "1350.45",
-        contractAddress: "0x8c4d6a3e1f",
-        tokenStandard: "ERC-721",
-        blockchain: "Ethereum",
-        properties: {
-          type: "Digital Art",
-          style: "Prismatic",
-          theme: "Thought",
-          dimensions: "4200x4200"
-        },
-        mediaType: "image"
+        name: "CryptoKitties",
+        symbol: "KITTY",
+        description: "CryptoKitties is a blockchain game on Ethereum developed by Canadian studio Dapper Labs that allows players to purchase, collect, breed and sell virtual cats.",
+        contractAddress: "0x06012c8cf97bead5deae237070f9587f8e7a266d",
       }
     ];
     
-    // Add NFTs
-    nftData.forEach(async (nftItem) => {
-      const nft = await this.createNft({
-        ...nftItem,
-        ownerId: 1,
-        favorite: false
+    const collectionPromises = collections.map(c => this.createCollection(c));
+    Promise.all(collectionPromises).then(createdCollections => {
+      
+      // Create NFTs
+      const nfts: InsertNft[] = [
+        {
+          tokenId: "271",
+          name: "Neon Horizon #271",
+          description: "A futuristic punk with neon highlights and cybernetic enhancements.",
+          imageUrl: "https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=800&q=80",
+          collectionId: 1,
+          ownerId: 1,
+          price: "2.4",
+          metadata: {
+            attributes: [
+              { trait_type: "Background", value: "Neon City" },
+              { trait_type: "Eyes", value: "Cybernetic" },
+              { trait_type: "Mouth", value: "Smirk" },
+              { trait_type: "Headwear", value: "Tech Mohawk" }
+            ]
+          },
+          acquiredAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000), // 2 days ago
+        },
+        {
+          tokenId: "14",
+          name: "Ethereal Dreams #14",
+          description: "Abstract generative art piece exploring dimensions and ethereal spaces.",
+          imageUrl: "https://images.unsplash.com/photo-1634986666676-ec8fd927c23d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=800&q=80",
+          collectionId: 2,
+          ownerId: 1,
+          price: "1.8",
+          metadata: {
+            attributes: [
+              { trait_type: "Algorithm", value: "Perlin Flow" },
+              { trait_type: "Color Palette", value: "Cosmic" },
+              { trait_type: "Complexity", value: "High" },
+              { trait_type: "Seed", value: "8675309" }
+            ]
+          },
+          acquiredAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000), // 8 days ago
+        },
+        {
+          tokenId: "1135",
+          name: "Meta Ape #1135",
+          description: "The Bored Ape collection has become an iconic symbol in the NFT space. This unique piece features rare traits including laser eyes, golden fur, and a space helmet, making it one of the most sought-after in the collection.",
+          imageUrl: "https://images.unsplash.com/photo-1612487528505-d2338264c821?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=800&q=80",
+          collectionId: 3,
+          ownerId: 1,
+          price: "68.5",
+          metadata: {
+            attributes: [
+              { trait_type: "Background", value: "Space", rarity: "2%" },
+              { trait_type: "Fur", value: "Golden", rarity: "1%" },
+              { trait_type: "Eyes", value: "Laser", rarity: "3%" },
+              { trait_type: "Mouth", value: "Grin", rarity: "8%" },
+              { trait_type: "Head", value: "Space Helmet", rarity: "2%" }
+            ]
+          },
+          acquiredAt: new Date(Date.now() - 21 * 24 * 60 * 60 * 1000), // 21 days ago
+        },
+        {
+          tokenId: "422",
+          name: "Digital Landscape #422",
+          description: "A procedurally generated landscape with infinite detail and vibrant colors.",
+          imageUrl: "https://images.unsplash.com/photo-1618172193763-c511deb635ca?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=800&q=80",
+          collectionId: 2,
+          ownerId: 1,
+          price: "0.9",
+          metadata: {
+            attributes: [
+              { trait_type: "Terrain", value: "Mountains" },
+              { trait_type: "Time", value: "Sunset" },
+              { trait_type: "Weather", value: "Clear" },
+              { trait_type: "Style", value: "Voxel" }
+            ]
+          },
+          acquiredAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000), // 5 days ago
+        },
+        {
+          tokenId: "789",
+          name: "Cyber Punk #789",
+          description: "A rare punk with unique cyberpunk aesthetics and digital enhancements.",
+          imageUrl: "https://images.unsplash.com/photo-1569748130764-3fed0c102c59?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=800&q=80",
+          collectionId: 1,
+          ownerId: 1,
+          price: "3.2",
+          metadata: {
+            attributes: [
+              { trait_type: "Background", value: "Night City" },
+              { trait_type: "Hair", value: "Digital Mohawk" },
+              { trait_type: "Face", value: "Circuit Tattoo" },
+              { trait_type: "Accessory", value: "VR Visor" }
+            ]
+          },
+          acquiredAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000), // 3 days ago
+        },
+        {
+          tokenId: "1024",
+          name: "Crypto Kitty #1024",
+          description: "A digital collectible kitty with rare traits and cute animation.",
+          imageUrl: "https://images.unsplash.com/photo-1629734553521-fd5a67995a23?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=800&q=80",
+          collectionId: 4,
+          ownerId: 1,
+          price: "0.4",
+          metadata: {
+            attributes: [
+              { trait_type: "Fur", value: "Calico" },
+              { trait_type: "Eyes", value: "Sapphire" },
+              { trait_type: "Pattern", value: "Totesbasic" },
+              { trait_type: "Cooldown", value: "Fast" }
+            ]
+          },
+          acquiredAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000), // 1 day ago
+        }
+      ];
+
+      const nftPromises = nfts.map(n => this.createNft(n));
+      Promise.all(nftPromises).then(createdNfts => {
+        
+        // Create transactions
+        const transactions: InsertTransaction[] = [
+          {
+            type: "Purchase",
+            nftId: 1,
+            fromAddress: "0x8c693a180084f7c69f1a47cb5d1c8b6",
+            toAddress: "0x7a69c0f994996357a5eaaa99f83a5af15dd3f4c",
+            price: "2.4",
+            currencySymbol: "ETH",
+            transactionHash: "0xe7fe3e8b1a3e8b1a3e8b1a3e8b1a3e8b1a3e8b1a",
+            timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000), // 2 days ago
+          },
+          {
+            type: "Mint",
+            nftId: 4,
+            fromAddress: "0x0000000000000000000000000000000000000000",
+            toAddress: "0x7a69c0f994996357a5eaaa99f83a5af15dd3f4c",
+            price: "0.8",
+            currencySymbol: "ETH",
+            transactionHash: "0xe7fe3e8b1a3e8b1a3e8b1a3e8b1a3e8b1a3e8b1b",
+            timestamp: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000), // 5 days ago
+          },
+          {
+            type: "Sale",
+            nftId: 3, // This is just a transaction history record, not a real sale
+            fromAddress: "0x7a69c0f994996357a5eaaa99f83a5af15dd3f4c",
+            toAddress: "0x3f7bbc34a23a456789ccb5f78a21b5",
+            price: "1.2",
+            currencySymbol: "ETH",
+            transactionHash: "0xe7fe3e8b1a3e8b1a3e8b1a3e8b1a3e8b1a3e8b1c",
+            timestamp: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000), // 7 days ago
+          }
+        ];
+        
+        transactions.forEach(tx => this.createTransaction(tx));
       });
-    });
-    
-    // Create sample transactions
-    const transactionData = [
-      {
-        type: "transfer",
-        nftId: 1,
-        fromAddress: "0x7c4521a8",
-        toAddress: "0x7a235de1",
-        timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000), // 2 days ago
-        userId: 1
-      },
-      {
-        type: "purchase",
-        nftId: 1,
-        fromAddress: "0x7c4521a8",
-        toAddress: "0x7a235de1",
-        price: "0.25",
-        priceUsd: "450.75",
-        timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000), // 2 days ago
-        userId: 1
-      },
-      {
-        type: "mint",
-        nftId: 1,
-        fromAddress: "0x8c1d92c4",
-        timestamp: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), // 1 month ago
-        userId: 1
-      },
-      {
-        type: "transfer",
-        nftId: 2,
-        fromAddress: "0x7a235de1",
-        toAddress: "0x9b327fe4",
-        timestamp: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000), // 1 day ago
-        userId: 1
-      },
-      {
-        type: "purchase",
-        nftId: 2,
-        fromAddress: "0x8d6712f3",
-        toAddress: "0x7a235de1",
-        price: "0.85",
-        priceUsd: "1530.45",
-        timestamp: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000), // 1 day ago
-        userId: 1
-      },
-      {
-        type: "purchase",
-        nftId: 3,
-        fromAddress: "0x3f219d45",
-        toAddress: "0x7a235de1",
-        price: "1.2",
-        priceUsd: "2160.90",
-        timestamp: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000), // 1 week ago
-        userId: 1
-      },
-      {
-        type: "purchase",
-        nftId: 4,
-        fromAddress: "0x6a983c21",
-        toAddress: "0x7a235de1",
-        price: "0.45",
-        priceUsd: "810.35",
-        timestamp: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000), // 8 days ago
-        userId: 1
-      }
-    ];
-    
-    transactionData.forEach(async (txData) => {
-      await this.createTransaction(txData);
-    });
-    
-    // Create wallet
-    this.createWallet({
-      address: "0x7a235de1",
-      balance: "1.245",
-      balanceUsd: "2,245.82",
-      userId: 1,
-      isConnected: false
     });
   }
 }

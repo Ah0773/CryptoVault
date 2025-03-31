@@ -1,79 +1,78 @@
-import { pgTable, text, serial, timestamp, integer, boolean, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// Base user schema remains the same
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  walletAddress: text("wallet_address").notNull(),
+  avatarColor: text("avatar_color"),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
-// NFT schema for storing NFT data
+export const collections = pgTable("collections", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  symbol: text("symbol").notNull(),
+  description: text("description"),
+  contractAddress: text("contract_address"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const nfts = pgTable("nfts", {
   id: serial("id").primaryKey(),
   tokenId: text("token_id").notNull(),
   name: text("name").notNull(),
   description: text("description"),
-  collection: text("collection"),
-  creatorName: text("creator_name"),
-  creatorAddress: text("creator_address"),
-  imageUrl: text("image_url"),
+  imageUrl: text("image_url").notNull(),
+  collectionId: integer("collection_id").notNull(),
+  ownerId: integer("owner_id").notNull(),
+  metadata: jsonb("metadata"),
   price: text("price"),
-  priceUsd: text("price_usd"),
-  contractAddress: text("contract_address"),
-  tokenStandard: text("token_standard"),
-  blockchain: text("blockchain"),
-  properties: jsonb("properties"),
-  ownerId: integer("owner_id").references(() => users.id),
-  favorite: boolean("favorite").default(false),
-  mediaType: text("media_type").default("image"),
+  currencySymbol: text("currency_symbol").default("ETH"),
+  acquiredAt: timestamp("acquired_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
-// Transaction schema for storing transaction history
 export const transactions = pgTable("transactions", {
   id: serial("id").primaryKey(),
-  type: text("type").notNull(), // purchase, transfer, mint, etc.
-  nftId: integer("nft_id").references(() => nfts.id),
-  fromAddress: text("from_address"),
-  toAddress: text("to_address"),
+  type: text("type").notNull(), // Purchase, Sale, Mint, Transfer
+  nftId: integer("nft_id").notNull(),
+  fromAddress: text("from_address").notNull(),
+  toAddress: text("to_address").notNull(),
   price: text("price"),
-  priceUsd: text("price_usd"),
+  currencySymbol: text("currency_symbol").default("ETH"),
+  transactionHash: text("transaction_hash"),
   timestamp: timestamp("timestamp").defaultNow(),
-  userId: integer("user_id").references(() => users.id),
 });
 
-// Wallet schema for storing wallet information
-export const wallets = pgTable("wallets", {
-  id: serial("id").primaryKey(),
-  address: text("address").notNull(),
-  balance: text("balance").default("0"),
-  balanceUsd: text("balance_usd").default("0"),
-  userId: integer("user_id").references(() => users.id),
-  isConnected: boolean("is_connected").default(false),
+// Insert schemas
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
 });
 
-// Define insert schemas
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const insertCollectionSchema = createInsertSchema(collections).omit({
+  id: true,
+  createdAt: true,
 });
 
 export const insertNftSchema = createInsertSchema(nfts).omit({
   id: true,
+  createdAt: true,
 });
 
 export const insertTransactionSchema = createInsertSchema(transactions).omit({
   id: true,
 });
 
-export const insertWalletSchema = createInsertSchema(wallets).omit({
-  id: true,
-});
-
-// Define types
+// Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+
+export type InsertCollection = z.infer<typeof insertCollectionSchema>;
+export type Collection = typeof collections.$inferSelect;
 
 export type InsertNft = z.infer<typeof insertNftSchema>;
 export type Nft = typeof nfts.$inferSelect;
@@ -81,13 +80,12 @@ export type Nft = typeof nfts.$inferSelect;
 export type InsertTransaction = z.infer<typeof insertTransactionSchema>;
 export type Transaction = typeof transactions.$inferSelect;
 
-export type InsertWallet = z.infer<typeof insertWalletSchema>;
-export type Wallet = typeof wallets.$inferSelect;
+// Additional types for frontend
+export type NftWithCollection = Nft & {
+  collection: Collection;
+};
 
-// NFT Filter type
-export const NFTFilterEnum = z.enum(['all', 'image', 'video', '3d']);
-export type NFTFilter = z.infer<typeof NFTFilterEnum>;
-
-// NFT Sort type
-export const NFTSortEnum = z.enum(['recent', 'oldest', 'highToLow', 'lowToHigh']);
-export type NFTSort = z.infer<typeof NFTSortEnum>;
+export type TransactionWithDetails = Transaction & {
+  nft: Nft;
+  collection: Collection;
+};
