@@ -5,7 +5,7 @@ import { WalletGenerator, DecryptedWallet } from './wallet-generator'
 
 export type WalletStatus = "disconnected" | "connecting" | "connected" | "error"
 
-interface WalletContextType {
+export interface WalletContextType {
   status: WalletStatus;
   walletAddress: string | null;
   shortAddress: string | null;

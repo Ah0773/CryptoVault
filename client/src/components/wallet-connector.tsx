@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { useWallet } from "@/lib/wallet";
+import { useWallet, WalletStatus } from "@/lib/wallet";
 import { 
   DropdownMenu,
   DropdownMenuContent,
@@ -33,6 +33,17 @@ export default function WalletConnector() {
   
   const [showWalletOptions, setShowWalletOptions] = useState(false);
   const [showWalletGenerator, setShowWalletGenerator] = useState(false);
+  
+  // Show error toast if there's an error
+  useEffect(() => {
+    if (error && status === "error") {
+      toast({
+        title: "Wallet Error",
+        description: error,
+        variant: "destructive"
+      });
+    }
+  }, [error, status, toast]);
   
   // Handle wallet creation or import completion
   const handleWalletCreated = (address: string) => {
@@ -73,7 +84,7 @@ export default function WalletConnector() {
   // Handle external wallet connection (MetaMask)
   const handleExternalWalletConnect = () => {
     setShowWalletOptions(false);
-    connectMetaMask().catch(err => {
+    connectMetaMask().catch((err: Error) => {
       toast({
         title: "Connection Error",
         description: err.message || "Failed to connect to MetaMask",
@@ -82,7 +93,10 @@ export default function WalletConnector() {
     });
   };
   
-  if (status === "disconnected" || status === "error") {
+  // Determine if we should show the connect button
+  const showConnectButton = status === "disconnected" || status === "error";
+  
+  if (showConnectButton) {
     return (
       <>
         <Button 
@@ -91,17 +105,6 @@ export default function WalletConnector() {
         >
           Connect Wallet
         </Button>
-        
-        {/* Error toast if needed */}
-        {error && status === "error" && (
-          <div className="hidden">
-            {toast({
-              title: "Wallet Error",
-              description: error,
-              variant: "destructive"
-            })}
-          </div>
-        )}
         
         {/* Wallet Options Dialog */}
         <Dialog open={showWalletOptions} onOpenChange={setShowWalletOptions}>
