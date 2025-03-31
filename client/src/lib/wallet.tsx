@@ -1,5 +1,11 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react'
-import { shortenAddress, connectWallet, generateAddress } from './eth-utils'
+import { 
+  shortenAddress, 
+  connectWallet, 
+  connectPhantomWallet,
+  importFromSeedPhrase as importWalletFromSeedPhrase, 
+  generateAddress 
+} from './eth-utils'
 import { apiRequest } from './queryClient'
 import { WalletGenerator, DecryptedWallet } from './wallet-generator'
 import { NetworkName, CHAIN_CONFIGS, switchNetwork, getProvider } from './chain-config'
@@ -25,12 +31,14 @@ export interface WalletContextType {
   // Connection methods
   connect: (address?: string) => Promise<void>;
   connectMetaMask: () => Promise<void>;
+  connectPhantom: () => Promise<void>;
   disconnect: () => void;
   
   // Wallet management
   generateNewWallet: (password: string, name?: string) => Promise<string>;
   importWalletFromMnemonic: (mnemonic: string, password: string, name?: string) => Promise<string>;
   importWalletFromPrivateKey: (privateKey: string, password: string, name?: string) => Promise<string>;
+  importFromSeedPhrase: (seedPhrase: string, name?: string) => Promise<string>;
   
   // Network management
   switchToNetwork: (networkName: NetworkName) => Promise<void>;
@@ -134,6 +142,53 @@ export const WalletProvider = ({ children }: { children: ReactNode }) => {
       console.error('Failed to connect to MetaMask:', error)
       setError(error instanceof Error ? error.message : 'Unknown error connecting to MetaMask')
       setStatus("error")
+    }
+  }
+  
+  // Function to connect to Phantom wallet
+  const connectPhantom = async () => {
+    try {
+      setStatus("connecting")
+      setError(null)
+      
+      // Connect to Phantom
+      const address = await connectPhantomWallet()
+      
+      if (address) {
+        await connectToBackend(address)
+        // Phantom is primarily a Solana wallet, but we're adapting it to our interface
+        // Default to Ethereum network for now (could be changed based on app requirements)
+        setNetwork('ethereum')
+      } else {
+        throw new Error("Failed to connect to Phantom wallet")
+      }
+    } catch (error) {
+      console.error('Failed to connect to Phantom wallet:', error)
+      setError(error instanceof Error ? error.message : 'Unknown error connecting to Phantom wallet')
+      setStatus("error")
+    }
+  }
+  
+  // Function to import from seed phrase (without encryption)
+  const importFromSeedPhrase = async (seedPhrase: string, name?: string): Promise<string> => {
+    try {
+      setStatus("connecting")
+      setError(null)
+      
+      // Import wallet from seed phrase using eth-utils function
+      const walletAddress = await importWalletFromSeedPhrase(seedPhrase)
+      
+      if (walletAddress) {
+        await connectToBackend(walletAddress)
+        return walletAddress
+      } else {
+        throw new Error("Failed to import wallet from seed phrase")
+      }
+    } catch (error) {
+      console.error('Failed to import from seed phrase:', error)
+      setError(error instanceof Error ? error.message : 'Unknown error importing from seed phrase')
+      setStatus("error")
+      throw error
     }
   }
   
@@ -293,9 +348,11 @@ export const WalletProvider = ({ children }: { children: ReactNode }) => {
         supportedNetworks,
         connect,
         connectMetaMask,
+        connectPhantom,
         generateNewWallet,
         importWalletFromMnemonic,
         importWalletFromPrivateKey,
+        importFromSeedPhrase,
         disconnect,
         switchToNetwork
       }}

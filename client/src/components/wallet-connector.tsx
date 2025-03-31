@@ -28,7 +28,8 @@ import {
   Settings, 
   BarChart3, 
   CreditCard,
-  KeyRound
+  KeyRound,
+  Moon
 } from "lucide-react"
 
 export default function WalletConnector() {
@@ -43,6 +44,7 @@ export default function WalletConnector() {
     network,
     connect, 
     connectMetaMask,
+    connectPhantom,
     error,
     disconnect
   } = useWallet();
@@ -104,13 +106,25 @@ export default function WalletConnector() {
     setShowSavedWallets(true);
   };
   
-  // Handle external wallet connection (MetaMask)
-  const handleExternalWalletConnect = () => {
+  // Handle MetaMask wallet connection
+  const handleMetaMaskConnect = () => {
     setShowWalletOptions(false);
     connectMetaMask().catch((err: Error) => {
       toast({
         title: "Connection Error",
         description: err.message || "Failed to connect to MetaMask",
+        variant: "destructive"
+      });
+    });
+  };
+  
+  // Handle Phantom wallet connection
+  const handlePhantomConnect = () => {
+    setShowWalletOptions(false);
+    connectPhantom().catch((err: Error) => {
+      toast({
+        title: "Connection Error",
+        description: err.message || "Failed to connect to Phantom wallet",
         variant: "destructive"
       });
     });
@@ -135,7 +149,7 @@ export default function WalletConnector() {
             <DialogHeader>
               <DialogTitle>Connect a Wallet</DialogTitle>
               <DialogDescription>
-                Choose how you want to connect to the NFT Vault
+                Choose how you want to connect to MoonVault
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
@@ -175,13 +189,25 @@ export default function WalletConnector() {
               </Button>
               
               <Button 
-                onClick={handleExternalWalletConnect}
+                onClick={handleMetaMaskConnect}
                 variant="outline"
                 className="flex justify-between items-center h-14"
               >
                 <span className="flex items-center">
                   <Wallet className="h-5 w-5 mr-2" />
                   Connect with MetaMask
+                </span>
+                <ArrowRight className="h-5 w-5" />
+              </Button>
+              
+              <Button 
+                onClick={handlePhantomConnect}
+                variant="outline"
+                className="flex justify-between items-center h-14"
+              >
+                <span className="flex items-center">
+                  <Moon className="h-5 w-5 mr-2" />
+                  Connect with Phantom
                 </span>
                 <ArrowRight className="h-5 w-5" />
               </Button>
