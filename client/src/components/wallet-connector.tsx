@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useWallet } from "@/lib/wallet.tsx";
 import { 
@@ -8,8 +9,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Dialog } from "@/components/ui/dialog";
+import { DialogContent } from "@/components/ui/dialog";
+import { DialogDescription } from "@/components/ui/dialog";
+import { DialogHeader } from "@/components/ui/dialog";
+import { DialogTitle } from "@/components/ui/dialog";
+import WalletGenerator from "@/components/wallet-generator";
+import { useToast } from "@/hooks/use-toast";
 
 export default function WalletConnector() {
+  const { toast } = useToast();
   const { 
     status, 
     walletAddress, 
@@ -19,14 +28,117 @@ export default function WalletConnector() {
     disconnect 
   } = useWallet();
   
+  const [showWalletOptions, setShowWalletOptions] = useState(false);
+  const [showWalletGenerator, setShowWalletGenerator] = useState(false);
+  
+  // Handle wallet creation or import completion
+  const handleWalletCreated = (address: string) => {
+    toast({
+      title: "Wallet Ready",
+      description: `Wallet ${address.substring(0, 6)}...${address.substring(address.length - 4)} is ready to use.`
+    });
+    connect(address);
+  };
+  
+  // Copy address to clipboard
+  const copyAddressToClipboard = () => {
+    if (walletAddress) {
+      navigator.clipboard.writeText(walletAddress);
+      toast({
+        title: "Address Copied",
+        description: "Wallet address copied to clipboard"
+      });
+    }
+  };
+  
+  // Show wallet options menu
+  const handleConnectClick = () => {
+    setShowWalletOptions(true);
+  };
+  
+  // Create new wallet
+  const handleCreateWallet = () => {
+    setShowWalletOptions(false);
+    setShowWalletGenerator(true);
+  };
+  
+  // Import existing wallet
+  const handleImportWallet = () => {
+    setShowWalletOptions(false);
+    setShowWalletGenerator(true);
+  };
+  
+  // Handle external wallet connection
+  const handleExternalWalletConnect = () => {
+    setShowWalletOptions(false);
+    connect();
+  };
+  
   if (status === "disconnected") {
     return (
-      <Button 
-        onClick={connect}
-        className="bg-primary hover:bg-primary/90 text-white"
-      >
-        Connect Wallet
-      </Button>
+      <>
+        <Button 
+          onClick={handleConnectClick}
+          className="bg-primary hover:bg-primary/90 text-white"
+        >
+          Connect Wallet
+        </Button>
+        
+        {/* Wallet Options Dialog */}
+        <Dialog open={showWalletOptions} onOpenChange={setShowWalletOptions}>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Connect a Wallet</DialogTitle>
+              <DialogDescription>
+                Choose how you want to connect to the NFT Vault
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <Button 
+                onClick={handleCreateWallet}
+                className="flex justify-between items-center h-14"
+              >
+                <span className="flex items-center">
+                  <i className='bx bx-plus-circle text-xl mr-2'></i>
+                  Create New Wallet
+                </span>
+                <i className='bx bx-chevron-right'></i>
+              </Button>
+              
+              <Button 
+                onClick={handleImportWallet}
+                variant="outline"
+                className="flex justify-between items-center h-14"
+              >
+                <span className="flex items-center">
+                  <i className='bx bx-import text-xl mr-2'></i>
+                  Import Existing Wallet
+                </span>
+                <i className='bx bx-chevron-right'></i>
+              </Button>
+              
+              <Button 
+                onClick={handleExternalWalletConnect}
+                variant="outline"
+                className="flex justify-between items-center h-14"
+              >
+                <span className="flex items-center">
+                  <i className='bx bx-wallet text-xl mr-2'></i>
+                  Connect External Wallet
+                </span>
+                <i className='bx bx-chevron-right'></i>
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+        
+        {/* Wallet Generator/Import Dialog */}
+        <WalletGenerator
+          open={showWalletGenerator}
+          onClose={() => setShowWalletGenerator(false)}
+          onWalletCreated={handleWalletCreated}
+        />
+      </>
     );
   }
   
@@ -68,13 +180,20 @@ export default function WalletConnector() {
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuLabel>My Wallet</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="cursor-pointer">
+          <DropdownMenuItem onClick={copyAddressToClipboard} className="cursor-pointer">
             <i className='bx bx-copy text-gray-500 mr-2'></i>
             Copy Address
           </DropdownMenuItem>
           <DropdownMenuItem className="cursor-pointer">
             <i className='bx bx-cog text-gray-500 mr-2'></i>
             Settings
+          </DropdownMenuItem>
+          <DropdownMenuItem 
+            onClick={() => setShowWalletGenerator(true)}
+            className="cursor-pointer"
+          >
+            <i className='bx bx-import text-gray-500 mr-2'></i>
+            Import Another Wallet
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem 
@@ -86,6 +205,13 @@ export default function WalletConnector() {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      
+      {/* Wallet Generator/Import Dialog */}
+      <WalletGenerator
+        open={showWalletGenerator}
+        onClose={() => setShowWalletGenerator(false)}
+        onWalletCreated={handleWalletCreated}
+      />
     </div>
   );
 }

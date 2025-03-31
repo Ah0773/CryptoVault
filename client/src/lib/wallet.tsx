@@ -19,7 +19,7 @@ interface WalletContextType {
   userId: number | null;
   username: string | null;
   avatarColor: string | null;
-  connect: () => Promise<void>;
+  connect: (address?: string) => Promise<void>;
   disconnect: () => void;
 }
 
@@ -85,27 +85,27 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   };
 
   // Connect to wallet (mock implementation for demo)
-  const connect = async () => {
+  const connect = async (address?: string) => {
     try {
       setStatus("connecting");
       
       // In a real app, we would use ethers.js or web3.js to connect
-      // For this MVP, we'll simulate a wallet connection
-      const mockAddress = DEMO_ADDRESSES[0]; // Use the first demo address
+      // For this MVP, we'll use the provided address or a demo one
+      const walletToConnect = address || DEMO_ADDRESSES[0];
       
       // Register/login the user with this wallet address
       const res = await apiRequest("POST", "/api/user/connect", {
-        walletAddress: mockAddress,
+        walletAddress: walletToConnect,
       });
       
       const userData = await res.json();
       
       // Save connection info
-      setWalletAddress(mockAddress);
+      setWalletAddress(walletToConnect);
       setUserId(userData.id);
       setUsername(userData.username);
       setAvatarColor(userData.avatarColor);
-      localStorage.setItem("walletAddress", mockAddress);
+      localStorage.setItem("walletAddress", walletToConnect);
       
       setStatus("connected");
       
