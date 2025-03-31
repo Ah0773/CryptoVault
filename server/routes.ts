@@ -147,6 +147,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const stats = await storage.getUserStats(userId);
     return res.json(stats);
   });
+  
+  // Special route to add demo NFTs to a user (for testing)
+  app.post("/api/user/:userId/add-demo-nfts", async (req, res) => {
+    const userId = parseInt(req.params.userId);
+    
+    if (isNaN(userId)) {
+      return res.status(400).json({ message: "Invalid user ID" });
+    }
+    
+    const user = await storage.getUser(userId);
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    
+    try {
+      // @ts-ignore - This method exists in our storage class
+      await storage.addDemoNftsToUser(userId);
+      return res.json({ success: true, message: "Demo NFTs added successfully" });
+    } catch (error) {
+      console.error("Error adding demo NFTs:", error);
+      return res.status(500).json({ message: "Error adding demo NFTs" });
+    }
+  });
 
   const httpServer = createServer(app);
   return httpServer;

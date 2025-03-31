@@ -93,11 +93,130 @@ export class MemStorage implements IStorage {
     );
   }
 
+  async addDemoNftsToUser(userId: number): Promise<void> {
+    // Get all collections
+    const collections = await this.getCollections();
+    if (collections.length === 0) return;
+    
+    // Get existing NFTs for this user to avoid duplicates
+    const existingNfts = await this.getNftsByOwner(userId);
+    if (existingNfts.length > 0) return; // User already has NFTs
+    
+    // Create demo NFTs for this user
+    const demoNfts: InsertNft[] = [
+      {
+        name: "CryptoPunk #7804",
+        description: "One of the 9 Alien punks and the only one with the pipe, cap and small shades. This is the fifth most valuable CryptoPunk.",
+        tokenId: "7804",
+        imageUrl: "https://i.seadn.io/gae/LcsqCwKSboPqUboMPQnDDOQzXKuN-9IQlEJyOM7y3bGpzw5zFeSWEiz7SJ0uptC9NfsUvf_ZdQqQqZi8SrWPK2HwOvxQmwtKr9K-?auto=format&w=1000",
+        price: "15.5",
+        acquiredAt: new Date().toISOString(),
+        ownerId: userId,
+        collectionId: collections[0].id,
+        metadata: JSON.stringify({
+          attributes: [
+            { trait_type: "Type", value: "Alien" },
+            { trait_type: "Accessories", value: "Pipe" },
+            { trait_type: "Hat", value: "Cap" },
+            { trait_type: "Glasses", value: "Small Shades" }
+          ]
+        })
+      },
+      {
+        name: "Bored Ape #8817",
+        description: "Bored Ape #8817 is a notable NFT from the BAYC collection, featuring a gold fur trait that's highly valued in the collection.",
+        tokenId: "8817",
+        imageUrl: "https://i.seadn.io/gae/ZWEV2gf7iqLzs-R3cK3hqznVs8uKAQSC-L-4RXswy2Akuu4szFLVhTgKoXfIU_sH-GJg7IWRd_-ot58ypFY23VHhk3HmWDcw9fVu?auto=format&w=1000",
+        price: "92.5",
+        acquiredAt: new Date().toISOString(),
+        ownerId: userId,
+        collectionId: collections[1].id,
+        metadata: JSON.stringify({
+          attributes: [
+            { trait_type: "Fur", value: "Gold" },
+            { trait_type: "Eyes", value: "Bored" },
+            { trait_type: "Mouth", value: "Bored" },
+            { trait_type: "Clothes", value: "Navy Striped Tee" }
+          ]
+        })
+      },
+      {
+        name: "Meta Ape #1135",
+        description: "A unique digital collectible from the Bored Apes collection, living on the Ethereum blockchain.",
+        tokenId: "1135",
+        imageUrl: "https://i.seadn.io/gae/iofetZEyiEIGcNyJKpbOafb_efJyikR3kNpwoL01OSWcINo9LK_5VBUvoHpHMIyUxAUcm2QaHH-wy-dQMT8OYbwm_7GZ_Y2IJUzgEw?auto=format&w=1000",
+        price: "68.5",
+        acquiredAt: new Date().toISOString(),
+        ownerId: userId,
+        collectionId: collections[2].id,
+        metadata: JSON.stringify({
+          attributes: [
+            { trait_type: "Background", value: "Space", rarity: "2%" },
+            { trait_type: "Fur", value: "Golden", rarity: "1%" },
+            { trait_type: "Eyes", value: "Laser", rarity: "3%" },
+            { trait_type: "Mouth", value: "Grin", rarity: "8%" },
+            { trait_type: "Head", value: "Space Helmet", rarity: "2%" }
+          ]
+        })
+      },
+      {
+        name: "Azuki #9605",
+        description: "A unique digital collectible from the Azuki collection, living on the Ethereum blockchain.",
+        tokenId: "9605",
+        imageUrl: "https://i.seadn.io/gae/sj-cHozdedQCkkyZzlIp9TH_54AMkzGqhcW9b96URxqvPb5BSGr6UB4fHjGdM9iTWOW0SVjQOPYXiKmU3jIJDtEbcyHyQNnZvq-Luw?auto=format&w=1000",
+        price: "12.3",
+        acquiredAt: new Date().toISOString(),
+        ownerId: userId,
+        collectionId: collections[2].id,
+        metadata: JSON.stringify({
+          attributes: [
+            { trait_type: "Hair", value: "Pink Long" },
+            { trait_type: "Clothing", value: "Kimono" },
+            { trait_type: "Eyes", value: "Determined" },
+            { trait_type: "Background", value: "Off White A" }
+          ]
+        })
+      }
+    ];
+    
+    // Create each NFT
+    for (const nftData of demoNfts) {
+      await this.createNft(nftData);
+    }
+    
+    // Create a transaction history for the first NFT
+    const nfts = await this.getNftsByOwner(userId);
+    if (nfts.length > 0) {
+      const acquisitionDate = new Date();
+      acquisitionDate.setDate(acquisitionDate.getDate() - 30); // 30 days ago
+      
+      const demoTransaction: InsertTransaction = {
+        type: "Mint",
+        fromAddress: "0x0000000000000000000000000000000000000000", // Minting address
+        toAddress: nfts[0].collection.name === "CryptoPunks" ? "0x742d35Cc6634C0532925a3b844Bc454e4438f44e" : "0x7a69c0f994996357a5eaaa99f83a5af15dd3f4c", // Default user
+        nftId: nfts[0].id,
+        price: nfts[0].price,
+        currencySymbol: "ETH",
+        transactionHash: "0x" + Array.from({length: 64}, () => Math.floor(Math.random() * 16).toString(16)).join(''),
+        timestamp: acquisitionDate,
+      };
+      
+      await this.createTransaction(demoTransaction);
+    }
+  }
+  
+  // Override createUser to add demo NFTs to all new users if flag is set
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = this.userIdCounter++;
     const createdAt = new Date();
     const user: User = { ...insertUser, id, createdAt };
     this.users.set(id, user);
+    
+    // Add demo NFTs if the flag is set
+    if (this.createDemoNftsToAllUsers) {
+      await this.addDemoNftsToUser(id);
+    }
+    
     return user;
   }
   
@@ -272,6 +391,9 @@ export class MemStorage implements IStorage {
   }
   
   // Initialize with default data for development
+  // Flag to indicate whether to add demo NFTs to all users
+  private createDemoNftsToAllUsers = true;
+  
   private initializeDefaultData() {
     // Create default user
     const defaultUser: InsertUser = {
