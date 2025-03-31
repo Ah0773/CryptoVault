@@ -1,4 +1,5 @@
-import { ethers } from "ethers";
+// ethers.js import would be here in a real implementation
+// import { ethers } from "ethers";
 
 // Mock data for the Ethereum provider
 export const mockProvider = {
@@ -8,12 +9,62 @@ export const mockProvider = {
 };
 
 // Generate a mock Ethereum address
-export function generateAddress(): string {
-  const randomHex = Array.from({length: 40}, () => 
+export function generateAddress(networkId?: string): string {
+  let prefix = "0x";
+  
+  // Generate address with network-specific format if provided
+  if (networkId) {
+    // These are just for demonstration - in reality, different chains can have
+    // different address formats, checksums, etc.
+    switch(networkId) {
+      case "ethereum":
+        prefix = "0xETH-";
+        break;
+      case "polygon":
+        prefix = "0xPOLY-";
+        break;
+      case "arbitrum":
+        prefix = "0xARB-";
+        break;
+      case "optimism":
+        prefix = "0xOPT-";
+        break;
+      case "base":
+        prefix = "0xBASE-";
+        break;
+      default:
+        prefix = "0x";
+    }
+  }
+  
+  // Generate random part of the address
+  const randomHex = Array.from({length: 36}, () => 
     Math.floor(Math.random() * 16).toString(16)
   ).join('');
   
-  return `0x${randomHex}`;
+  return `${prefix}${randomHex}`;
+}
+
+// Generate a deterministic mnemonic phrase (for demo purposes only)
+// In a real implementation, this would use a secure random number generator
+export function generateMnemonic(): string {
+  const wordList = [
+    "abandon", "ability", "able", "about", "above", "absent", "absorb", "abstract",
+    "absurd", "abuse", "access", "accident", "account", "accuse", "achieve", "acid",
+    "acoustic", "acquire", "across", "act", "action", "actor", "actress", "actual",
+    "adapt", "add", "addict", "address", "adjust", "admit", "adult", "advance",
+    "advice", "aerobic", "affair", "afford", "afraid", "again", "age", "agent",
+    "agree", "ahead", "aim", "air", "airport", "aisle", "alarm", "album",
+    "alcohol", "alert", "alien", "all", "alley", "allow", "almost", "alone",
+    "alpha", "already", "also", "alter", "always", "amateur", "amazing", "among"
+  ];
+  
+  // Select 12 random words from the list
+  const phrase = Array.from({length: 12}, () => 
+    wordList[Math.floor(Math.random() * wordList.length)]
+  ).join(' ');
+  
+  return phrase;
 }
 
 // Shorten Ethereum address for display
