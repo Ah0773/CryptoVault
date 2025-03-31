@@ -5,7 +5,8 @@ import { Toaster } from "@/components/ui/toaster";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import { useState, useEffect } from "react";
-import { WalletProvider } from "@/lib/wallet.tsx";
+import { WalletProvider } from "@/lib/wallet";
+import { Web3Provider } from "@/lib/wallet-provider";
 
 function Router() {
   return (
@@ -19,10 +20,12 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <WalletProvider>
-        <Router />
-        <Toaster />
-      </WalletProvider>
+      <Web3Provider>
+        <WalletProvider>
+          <Router />
+          <Toaster />
+        </WalletProvider>
+      </Web3Provider>
     </QueryClientProvider>
   );
 }

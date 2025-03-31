@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useWallet } from "@/lib/wallet.tsx";
+import { useWallet } from "@/lib/wallet";
 import { 
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +16,8 @@ import { DialogHeader } from "@/components/ui/dialog";
 import { DialogTitle } from "@/components/ui/dialog";
 import WalletGenerator from "@/components/wallet-generator";
 import { useToast } from "@/hooks/use-toast";
+import { web3Modal } from "@/lib/wallet-provider";
+import { Wallet, ArrowRight, Plus, Import, LogOut, Copy, Settings } from "lucide-react"
 
 export default function WalletConnector() {
   const { toast } = useToast();
@@ -25,7 +27,7 @@ export default function WalletConnector() {
     shortAddress, 
     avatarColor, 
     connect, 
-    disconnect 
+    disconnect
   } = useWallet();
   
   const [showWalletOptions, setShowWalletOptions] = useState(false);
@@ -37,7 +39,14 @@ export default function WalletConnector() {
       title: "Wallet Ready",
       description: `Wallet ${address.substring(0, 6)}...${address.substring(address.length - 4)} is ready to use.`
     });
-    connect(address);
+    connect(address).catch(error => {
+      console.error('Error connecting wallet:', error);
+      toast({
+        title: "Connection Error",
+        description: "Failed to connect wallet. Please try again.",
+        variant: "destructive"
+      });
+    });
   };
   
   // Copy address to clipboard
@@ -71,7 +80,7 @@ export default function WalletConnector() {
   // Handle external wallet connection
   const handleExternalWalletConnect = () => {
     setShowWalletOptions(false);
-    connect();
+    web3Modal.open(); // Use the Web3Modal instance from wallet-provider
   };
   
   if (status === "disconnected") {
@@ -99,10 +108,10 @@ export default function WalletConnector() {
                 className="flex justify-between items-center h-14"
               >
                 <span className="flex items-center">
-                  <i className='bx bx-plus-circle text-xl mr-2'></i>
+                  <Plus className="h-5 w-5 mr-2" />
                   Create New Wallet
                 </span>
-                <i className='bx bx-chevron-right'></i>
+                <ArrowRight className="h-5 w-5" />
               </Button>
               
               <Button 
@@ -111,10 +120,10 @@ export default function WalletConnector() {
                 className="flex justify-between items-center h-14"
               >
                 <span className="flex items-center">
-                  <i className='bx bx-import text-xl mr-2'></i>
+                  <Import className="h-5 w-5 mr-2" />
                   Import Existing Wallet
                 </span>
-                <i className='bx bx-chevron-right'></i>
+                <ArrowRight className="h-5 w-5" />
               </Button>
               
               <Button 
@@ -123,10 +132,10 @@ export default function WalletConnector() {
                 className="flex justify-between items-center h-14"
               >
                 <span className="flex items-center">
-                  <i className='bx bx-wallet text-xl mr-2'></i>
+                  <Wallet className="h-5 w-5 mr-2" />
                   Connect External Wallet
                 </span>
-                <i className='bx bx-chevron-right'></i>
+                <ArrowRight className="h-5 w-5" />
               </Button>
             </div>
           </DialogContent>
@@ -174,25 +183,30 @@ export default function WalletConnector() {
           >
             <span className="hidden sm:inline">{shortAddress}</span>
             <span className="sm:hidden">{shortAddress}</span>
-            <div className={`h-6 w-6 rounded-full bg-${avatarColor || 'gradient-to-r from-purple-400 to-pink-400'}`}></div>
+            <div 
+              className="h-6 w-6 rounded-full" 
+              style={{ 
+                background: avatarColor || 'linear-gradient(to right, var(--primary), var(--primary-foreground))'
+              }}
+            ></div>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuLabel>My Wallet</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={copyAddressToClipboard} className="cursor-pointer">
-            <i className='bx bx-copy text-gray-500 mr-2'></i>
+            <Copy className="h-4 w-4 mr-2 text-gray-500" />
             Copy Address
           </DropdownMenuItem>
           <DropdownMenuItem className="cursor-pointer">
-            <i className='bx bx-cog text-gray-500 mr-2'></i>
+            <Settings className="h-4 w-4 mr-2 text-gray-500" />
             Settings
           </DropdownMenuItem>
           <DropdownMenuItem 
             onClick={() => setShowWalletGenerator(true)}
             className="cursor-pointer"
           >
-            <i className='bx bx-import text-gray-500 mr-2'></i>
+            <Import className="h-4 w-4 mr-2 text-gray-500" />
             Import Another Wallet
           </DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -200,7 +214,7 @@ export default function WalletConnector() {
             onClick={disconnect}
             className="cursor-pointer text-red-600"
           >
-            <i className='bx bx-log-out text-red-500 mr-2'></i>
+            <LogOut className="h-4 w-4 mr-2 text-red-500" />
             Disconnect
           </DropdownMenuItem>
         </DropdownMenuContent>

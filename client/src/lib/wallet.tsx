@@ -1,16 +1,10 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { apiRequest } from "./queryClient";
-import { queryClient } from "./queryClient";
-import { useToast } from "@/hooks/use-toast";
+import { createContext, ReactNode, useContext, useEffect, useState } from 'react'
+import { shortenAddress } from './eth-utils'
+import { web3Modal } from './wallet-provider'
+import { useAccount, useDisconnect } from 'wagmi'
+import { apiRequest } from './queryClient'
 
-// Mock addresses for demo purposes
-const DEMO_ADDRESSES = [
-  "0x7a69c0f994996357a5eaaa99f83a5af15dd3f4c",
-  "0x8c693a180084f7c69f1a47cb5d1c8b6",
-  "0x3f7bbc34a23a456789ccb5f78a21b5",
-];
-
-export type WalletStatus = "disconnected" | "connecting" | "connected";
+export type WalletStatus = "disconnected" | "connecting" | "connected"
 
 interface WalletContextType {
   status: WalletStatus;
@@ -23,143 +17,110 @@ interface WalletContextType {
   disconnect: () => void;
 }
 
-const WalletContext = createContext<WalletContextType>({
-  status: "disconnected",
-  walletAddress: null,
-  shortAddress: null,
-  userId: null,
-  username: null,
-  avatarColor: null,
-  connect: async () => {},
-  disconnect: () => {},
-});
+// Response type for the /api/user/connect endpoint
+interface ConnectResponse {
+  id: number;
+  username: string;
+  avatarColor: string;
+}
+
+const WalletContext = createContext<WalletContextType | undefined>(undefined)
 
 export function WalletProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<WalletStatus>("disconnected");
-  const [walletAddress, setWalletAddress] = useState<string | null>(null);
-  const [userId, setUserId] = useState<number | null>(null);
-  const [username, setUsername] = useState<string | null>(null);
-  const [avatarColor, setAvatarColor] = useState<string | null>(null);
-  const { toast } = useToast();
-
-  // Generate a short address for display (e.g., 0x7a6...3F4c)
-  const shortAddress = walletAddress 
-    ? `${walletAddress.slice(0, 5)}...${walletAddress.slice(-4)}`
-    : null;
-
-  // Check if wallet was previously connected
+  const [status, setStatus] = useState<WalletStatus>("disconnected")
+  const [userId, setUserId] = useState<number | null>(null)
+  const [username, setUsername] = useState<string | null>(null)
+  const [avatarColor, setAvatarColor] = useState<string | null>(null)
+  const [walletAddress, setWalletAddress] = useState<string | null>(null)
+  
+  // Web3Modal connection
+  const { address, isConnecting } = useAccount()
+  const { disconnect: disconnectWeb3 } = useDisconnect()
+  
+  // Update state when Web3Modal connects/disconnects
   useEffect(() => {
-    const savedAddress = localStorage.getItem("walletAddress");
-    if (savedAddress) {
-      reconnectWallet(savedAddress);
+    if (address) {
+      setWalletAddress(address)
+      setStatus("connected")
+      connect(address).catch(console.error)
     }
-  }, []);
-
-  // Reconnect using the stored wallet address
-  const reconnectWallet = async (address: string) => {
-    try {
-      setStatus("connecting");
-      const res = await apiRequest("GET", `/api/user/${address}`);
-      const userData = await res.json();
-      
-      setWalletAddress(address);
-      setUserId(userData.id);
-      setUsername(userData.username);
-      setAvatarColor(userData.avatarColor);
-      setStatus("connected");
-      
-      // Refresh data
-      queryClient.invalidateQueries({ queryKey: [`/api/nfts/${userData.id}`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/transactions/${userData.id}`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/user/${userData.id}/stats`] });
-    } catch (error) {
-      console.error("Failed to reconnect wallet:", error);
-      localStorage.removeItem("walletAddress");
-      setStatus("disconnected");
-      toast({
-        title: "Connection Failed",
-        description: "Could not reconnect your wallet. Please try again.",
-        variant: "destructive",
-      });
+  }, [address])
+  
+  useEffect(() => {
+    if (isConnecting) {
+      setStatus("connecting")
     }
-  };
-
-  // Connect to wallet (mock implementation for demo)
+  }, [isConnecting])
+  
+  // Function to connect a wallet
   const connect = async (address?: string) => {
-    try {
-      setStatus("connecting");
-      
-      // In a real app, we would use ethers.js or web3.js to connect
-      // For this MVP, we'll use the provided address or a demo one
-      const walletToConnect = address || DEMO_ADDRESSES[0];
-      
-      // Register/login the user with this wallet address
-      const res = await apiRequest("POST", "/api/user/connect", {
-        walletAddress: walletToConnect,
-      });
-      
-      const userData = await res.json();
-      
-      // Save connection info
-      setWalletAddress(walletToConnect);
-      setUserId(userData.id);
-      setUsername(userData.username);
-      setAvatarColor(userData.avatarColor);
-      localStorage.setItem("walletAddress", walletToConnect);
-      
-      setStatus("connected");
-      
-      // Refresh data
-      queryClient.invalidateQueries({ queryKey: [`/api/nfts/${userData.id}`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/transactions/${userData.id}`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/user/${userData.id}/stats`] });
-      
-      toast({
-        title: "Wallet Connected",
-        description: "Your wallet has been successfully connected.",
-      });
-    } catch (error) {
-      console.error("Wallet connection error:", error);
-      setStatus("disconnected");
-      toast({
-        title: "Connection Failed",
-        description: "Failed to connect wallet. Please try again.",
-        variant: "destructive",
-      });
+    if (!address && !walletAddress) {
+      web3Modal.open()
+      return
     }
-  };
-
-  // Disconnect wallet
-  const disconnect = () => {
-    setWalletAddress(null);
-    setUserId(null);
-    setUsername(null);
-    setAvatarColor(null);
-    setStatus("disconnected");
-    localStorage.removeItem("walletAddress");
     
-    toast({
-      title: "Wallet Disconnected",
-      description: "Your wallet has been disconnected.",
-    });
-  };
-
+    const walletToConnect = address || walletAddress
+    if (!walletToConnect) return
+    
+    try {
+      setStatus("connecting")
+      
+      const response = await apiRequest<ConnectResponse>('/api/user/connect', {
+        method: 'POST',
+        body: JSON.stringify({
+          walletAddress: walletToConnect
+        })
+      })
+      
+      setUserId(response.id)
+      setUsername(response.username)
+      setAvatarColor(response.avatarColor)
+      setWalletAddress(walletToConnect)
+      setStatus("connected")
+    } catch (error) {
+      console.error('Failed to connect wallet:', error)
+      setStatus("disconnected")
+    }
+  }
+  
+  // Function to disconnect the wallet
+  const disconnect = () => {
+    // Disconnect Web3Modal if it's active
+    disconnectWeb3()
+    
+    // Reset local state
+    setUserId(null)
+    setUsername(null)
+    setAvatarColor(null)
+    setWalletAddress(null)
+    setStatus("disconnected")
+  }
+  
+  // Calculate shortened address for display
+  const shortAddress = walletAddress ? shortenAddress(walletAddress) : null
+  
   return (
-    <WalletContext.Provider value={{
-      status,
-      walletAddress,
-      shortAddress,
-      userId,
-      username,
-      avatarColor,
-      connect,
-      disconnect,
-    }}>
+    <WalletContext.Provider
+      value={{
+        status,
+        walletAddress,
+        shortAddress,
+        userId,
+        username,
+        avatarColor,
+        connect,
+        disconnect
+      }}
+    >
       {children}
     </WalletContext.Provider>
-  );
+  )
 }
 
 export function useWallet() {
-  return useContext(WalletContext);
+  const context = useContext(WalletContext)
+  if (context === undefined) {
+    throw new Error('useWallet must be used within a WalletProvider')
+  }
+  return context
 }
