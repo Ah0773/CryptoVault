@@ -1,62 +1,77 @@
-import { pgTable, text, serial, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, boolean, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// User schema
+// Base user schema remains the same
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
-  walletAddress: text("wallet_address").notNull(),
-  createdAt: timestamp("created_at").defaultNow()
 });
 
-// NFT schema
+// NFT schema for storing NFT data
 export const nfts = pgTable("nfts", {
   id: serial("id").primaryKey(),
   tokenId: text("token_id").notNull(),
   name: text("name").notNull(),
   description: text("description"),
   collection: text("collection"),
-  imageUrl: text("image_url").notNull(),
-  currentValue: text("current_value").notNull(),
-  lastSaleValue: text("last_sale_value"),
-  acquiredDate: timestamp("acquired_date"),
-  category: text("category"),
-  userId: integer("user_id").notNull().references(() => users.id),
-  metadata: jsonb("metadata"),
+  creatorName: text("creator_name"),
+  creatorAddress: text("creator_address"),
+  imageUrl: text("image_url"),
+  price: text("price"),
+  priceUsd: text("price_usd"),
+  contractAddress: text("contract_address"),
+  tokenStandard: text("token_standard"),
+  blockchain: text("blockchain"),
   properties: jsonb("properties"),
-  verified: boolean("verified").default(false)
+  ownerId: integer("owner_id").references(() => users.id),
+  favorite: boolean("favorite").default(false),
+  mediaType: text("media_type").default("image"),
 });
 
-// Transaction schema
+// Transaction schema for storing transaction history
 export const transactions = pgTable("transactions", {
   id: serial("id").primaryKey(),
-  type: text("type").notNull(), // 'purchase', 'sale', 'mint', 'list', etc.
-  value: text("value").notNull(), // ETH value
+  type: text("type").notNull(), // purchase, transfer, mint, etc.
+  nftId: integer("nft_id").references(() => nfts.id),
   fromAddress: text("from_address"),
   toAddress: text("to_address"),
-  transactionDate: timestamp("transaction_date").defaultNow(),
-  nftId: integer("nft_id").references(() => nfts.id),
-  userId: integer("user_id").notNull().references(() => users.id),
+  price: text("price"),
+  priceUsd: text("price_usd"),
+  timestamp: timestamp("timestamp").defaultNow(),
+  userId: integer("user_id").references(() => users.id),
 });
 
-// Insert schemas
+// Wallet schema for storing wallet information
+export const wallets = pgTable("wallets", {
+  id: serial("id").primaryKey(),
+  address: text("address").notNull(),
+  balance: text("balance").default("0"),
+  balanceUsd: text("balance_usd").default("0"),
+  userId: integer("user_id").references(() => users.id),
+  isConnected: boolean("is_connected").default(false),
+});
+
+// Define insert schemas
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
-  walletAddress: true
 });
 
 export const insertNftSchema = createInsertSchema(nfts).omit({
-  id: true
+  id: true,
 });
 
 export const insertTransactionSchema = createInsertSchema(transactions).omit({
-  id: true
+  id: true,
 });
 
-// Types
+export const insertWalletSchema = createInsertSchema(wallets).omit({
+  id: true,
+});
+
+// Define types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
@@ -65,3 +80,14 @@ export type Nft = typeof nfts.$inferSelect;
 
 export type InsertTransaction = z.infer<typeof insertTransactionSchema>;
 export type Transaction = typeof transactions.$inferSelect;
+
+export type InsertWallet = z.infer<typeof insertWalletSchema>;
+export type Wallet = typeof wallets.$inferSelect;
+
+// NFT Filter type
+export const NFTFilterEnum = z.enum(['all', 'image', 'video', '3d']);
+export type NFTFilter = z.infer<typeof NFTFilterEnum>;
+
+// NFT Sort type
+export const NFTSortEnum = z.enum(['recent', 'oldest', 'highToLow', 'lowToHigh']);
+export type NFTSort = z.infer<typeof NFTSortEnum>;
