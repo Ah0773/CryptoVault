@@ -1,4 +1,77 @@
 import { ethers } from "ethers";
+import { getProvider } from "./chain-config";
+
+// ENS (Ethereum Name Service) resolution functions
+
+/**
+ * Resolve an ENS name to its Ethereum address
+ * 
+ * @param ensName The ENS name (e.g., "vitalik.eth")
+ * @returns The Ethereum address or null if resolution fails
+ */
+export const resolveEnsName = async (ensName: string): Promise<string | null> => {
+  try {
+    // Only attempt to resolve if the input looks like an ENS name
+    if (!ensName.includes('.')) {
+      return null;
+    }
+
+    // Use Ethereum mainnet provider for ENS resolution
+    const provider = getProvider('ethereum');
+    
+    // Resolve the ENS name to an address
+    const address = await provider.resolveName(ensName);
+    return address;
+  } catch (error) {
+    console.error("Error resolving ENS name:", error);
+    return null;
+  }
+};
+
+/**
+ * Look up the ENS name for an Ethereum address
+ * 
+ * @param address The Ethereum address
+ * @returns The ENS name or null if no ENS name is found
+ */
+export const lookupEnsName = async (address: string): Promise<string | null> => {
+  try {
+    // Validate the address format
+    if (!ethers.isAddress(address)) {
+      return null;
+    }
+
+    // Use Ethereum mainnet provider for ENS lookup
+    const provider = getProvider('ethereum');
+    
+    // Look up the ENS name for the address
+    const ensName = await provider.lookupAddress(address);
+    return ensName;
+  } catch (error) {
+    console.error("Error looking up ENS name:", error);
+    return null;
+  }
+};
+
+/**
+ * Validate and resolve an input which could be either an ENS name or an Ethereum address
+ * 
+ * @param input The input string (ENS name or Ethereum address)
+ * @returns The resolved Ethereum address or null if invalid
+ */
+export const validateAndResolveAddress = async (input: string): Promise<string | null> => {
+  // Check if input is a valid Ethereum address
+  if (ethers.isAddress(input)) {
+    return input;
+  }
+  
+  // Check if input might be an ENS name
+  if (input.includes('.')) {
+    return await resolveEnsName(input);
+  }
+  
+  return null;
+};
 
 // Generate a mock Ethereum address
 export function generateAddress(): string {
