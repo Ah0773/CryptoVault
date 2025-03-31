@@ -5,6 +5,7 @@ import { useWallet } from "@/hooks/useWallet";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { FaEthereum } from "react-icons/fa";
+import { generateAddress } from "@/lib/eth-utils";
 // Using custom SVG icons instead of SiMetamask and SiCoinbase
 
 
@@ -17,6 +18,8 @@ export default function ConnectWalletModal({ isOpen, onClose }: ConnectWalletMod
   const { toast } = useToast();
   const { connect, isConnected } = useWallet();
   const [isConnecting, setIsConnecting] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const [showCreateWallet, setShowCreateWallet] = useState(false);
 
   const handleConnect = async (provider: string) => {
     try {
@@ -48,6 +51,38 @@ export default function ConnectWalletModal({ isOpen, onClose }: ConnectWalletMod
       });
     } finally {
       setIsConnecting(false);
+    }
+  };
+
+  const handleCreateWallet = async () => {
+    try {
+      setIsCreating(true);
+      
+      // Generate a new wallet address
+      const newAddress = generateAddress();
+      
+      // Connect the wallet through our hook
+      await connect(newAddress);
+      
+      // Register the wallet with the server
+      await apiRequest('POST', '/api/wallet/connect', { address: newAddress });
+      
+      toast({
+        title: "Wallet Created",
+        description: "Your new wallet has been successfully created and connected",
+      });
+      
+      onClose();
+    } catch (error) {
+      console.error("Failed to create wallet:", error);
+      toast({
+        title: "Creation Failed",
+        description: "Failed to create your wallet. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsCreating(false);
+      setShowCreateWallet(false);
     }
   };
 
