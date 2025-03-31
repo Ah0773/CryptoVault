@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { useWallet } from "@/hooks/useWallet";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { FaEthereum } from "react-icons/fa";
-// Instead of using SiMetamask and SiCoinbase, we'll use custom SVG icons
+import { SiMetamask, SiCoinbase } from 'react-icons/si'; // Added import for react-icons
+
 
 interface ConnectWalletModalProps {
   isOpen: boolean;
@@ -53,7 +53,7 @@ export default function ConnectWalletModal({ isOpen, onClose }: ConnectWalletMod
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="bg-gray-800 border-gray-700 text-white sm:max-w-md">
-        <DialogTitle>Connect Wallet</DialogTitle>
+        <DialogTitle>Connect Wallet</DialogTitle> {/* Added DialogTitle */}
         <DialogDescription>Choose your preferred wallet to connect to the application.</DialogDescription>
         <div className="text-center mb-6">
           <div className="w-16 h-16 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-full mx-auto mb-4 flex items-center justify-center">
@@ -72,18 +72,7 @@ export default function ConnectWalletModal({ isOpen, onClose }: ConnectWalletMod
             className="w-full bg-gray-900 hover:bg-gray-700 transition p-4 h-auto justify-between text-left font-normal"
           >
             <div className="flex items-center">
-              <div className="w-8 h-8 mr-3 flex items-center justify-center">
-                <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M24.6 3L15.5 9.8L17.2 5.4L24.6 3Z" fill="#E17726" stroke="#E17726" strokeWidth="0.25" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M3.3 3L12.3 9.9L10.7 5.4L3.3 3Z" fill="#E27625" stroke="#E27625" strokeWidth="0.25" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M21.3 19.7L18.8 23.8L24.1 25.4L25.6 19.8L21.3 19.7Z" fill="#E27625" stroke="#E27625" strokeWidth="0.25" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M2.3 19.8L3.8 25.4L9.1 23.8L6.6 19.7L2.3 19.8Z" fill="#E27625" stroke="#E27625" strokeWidth="0.25" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M8.8 12.7L7.4 15.1L12.6 15.4L12.4 9.7L8.8 12.7Z" fill="#E27625" stroke="#E27625" strokeWidth="0.25" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M19.1 12.7L15.4 9.6L15.3 15.4L20.5 15.1L19.1 12.7Z" fill="#E27625" stroke="#E27625" strokeWidth="0.25" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M9.1 23.8L12.2 22.1L9.6 19.8L9.1 23.8Z" fill="#E27625" stroke="#E27625" strokeWidth="0.25" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M15.7 22.1L18.8 23.8L18.3 19.8L15.7 22.1Z" fill="#E27625" stroke="#E27625" strokeWidth="0.25" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </div>
+              <SiMetamask className="w-8 h-8 mr-3 text-white"/> {/* Replaced with react-icon */}
               <span className="font-medium">MetaMask</span>
             </div>
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
@@ -97,12 +86,7 @@ export default function ConnectWalletModal({ isOpen, onClose }: ConnectWalletMod
             className="w-full bg-gray-900 hover:bg-gray-700 transition p-4 h-auto justify-between text-left font-normal"
           >
             <div className="flex items-center">
-              <div className="w-8 h-8 mr-3 flex items-center justify-center">
-                <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <circle cx="14" cy="14" r="12" fill="#2952E8"/>
-                  <path d="M14 8C10.6863 8 8 10.6863 8 14C8 17.3137 10.6863 20 14 20C17.3137 20 20 17.3137 20 14C20 10.6863 17.3137 8 14 8ZM11.5 14C11.5 12.6193 12.6193 11.5 14 11.5C15.3807 11.5 16.5 12.6193 16.5 14C16.5 15.3807 15.3807 16.5 14 16.5C12.6193 16.5 11.5 15.3807 11.5 14Z" fill="white"/>
-                </svg>
-              </div>
+              <SiCoinbase className="w-8 h-8 mr-3 text-white"/> {/* Replaced with react-icon */}
               <span className="font-medium">Coinbase Wallet</span>
             </div>
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
@@ -132,7 +116,7 @@ export default function ConnectWalletModal({ isOpen, onClose }: ConnectWalletMod
 
         <div className="mt-6 text-center">
           <p className="text-sm text-gray-400">
-            By connecting your wallet, you agree to our <a href="#" className="text-indigo-400 hover:underline">Terms of Service</a> and <a href="#" className="text-indigo-400 hover:underline">Privacy Policy</a>
+            By connecting your wallet, you agree to our <a href="#" className="text-indigo-400 hover:underline" rel="noopener noreferrer">Terms of Service</a> and <a href="#" className="text-indigo-400 hover:underline" rel="noopener noreferrer">Privacy Policy</a>
           </p>
         </div>
       </DialogContent>
