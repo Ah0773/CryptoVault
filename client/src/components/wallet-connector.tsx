@@ -15,8 +15,19 @@ import { DialogDescription } from "@/components/ui/dialog";
 import { DialogHeader } from "@/components/ui/dialog";
 import { DialogTitle } from "@/components/ui/dialog";
 import WalletGenerator from "@/components/wallet-generator";
+import NetworkSelector from "@/components/network-selector";
 import { useToast } from "@/hooks/use-toast";
-import { Wallet, ArrowRight, Plus, Import, LogOut, Copy, Settings } from "lucide-react"
+import { 
+  Wallet, 
+  ArrowRight, 
+  Plus, 
+  Import, 
+  LogOut, 
+  Copy, 
+  Settings, 
+  BarChart3, 
+  CreditCard
+} from "lucide-react"
 
 export default function WalletConnector() {
   const { toast } = useToast();
@@ -25,6 +36,9 @@ export default function WalletConnector() {
     walletAddress, 
     shortAddress, 
     avatarColor, 
+    balance,
+    balanceUsd,
+    network,
     connect, 
     connectMetaMask,
     error,
@@ -182,12 +196,17 @@ export default function WalletConnector() {
   }
   
   return (
-    <div className="flex items-center">
-      <div className="hidden sm:flex items-center mr-4 text-sm text-gray-600">
-        <span className="h-2 w-2 bg-green-500 rounded-full mr-2"></span>
-        <span>Connected</span>
+    <div className="flex items-center space-x-3">
+      {/* Network Selector */}
+      <NetworkSelector />
+      
+      {/* Balance Display (desktop only) */}
+      <div className="hidden md:flex flex-col items-end mr-2">
+        <div className="text-sm font-medium">{parseFloat(balance).toFixed(4)} {network === 'ethereum' ? 'ETH' : network === 'polygon' ? 'MATIC' : 'BNB'}</div>
+        <div className="text-xs text-gray-500">{balanceUsd}</div>
       </div>
       
+      {/* Wallet Address Dropdown */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -204,12 +223,31 @@ export default function WalletConnector() {
             ></div>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuContent align="end" className="w-60">
           <DropdownMenuLabel>My Wallet</DropdownMenuLabel>
+          
+          {/* Balance (mobile friendly) */}
+          <div className="px-2 py-2 flex items-center justify-between">
+            <div className="flex items-center">
+              <CreditCard className="h-4 w-4 mr-2 text-gray-500" />
+              <span className="text-sm">Balance</span>
+            </div>
+            <div className="text-right">
+              <div className="text-sm font-medium">
+                {parseFloat(balance).toFixed(4)} {network === 'ethereum' ? 'ETH' : network === 'polygon' ? 'MATIC' : 'BNB'}
+              </div>
+              <div className="text-xs text-gray-500">{balanceUsd}</div>
+            </div>
+          </div>
+          
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={copyAddressToClipboard} className="cursor-pointer">
             <Copy className="h-4 w-4 mr-2 text-gray-500" />
             Copy Address
+          </DropdownMenuItem>
+          <DropdownMenuItem className="cursor-pointer">
+            <BarChart3 className="h-4 w-4 mr-2 text-gray-500" />
+            View Transactions
           </DropdownMenuItem>
           <DropdownMenuItem className="cursor-pointer">
             <Settings className="h-4 w-4 mr-2 text-gray-500" />

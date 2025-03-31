@@ -2,6 +2,8 @@ import { createContext, ReactNode, useContext, useEffect, useState } from 'react
 import { shortenAddress, connectWallet, generateAddress } from './eth-utils'
 import { apiRequest } from './queryClient'
 import { WalletGenerator, DecryptedWallet } from './wallet-generator'
+import { NetworkName, CHAIN_CONFIGS, switchNetwork, getProvider } from './chain-config'
+import { ethers } from 'ethers'
 
 export type WalletStatus = "disconnected" | "connecting" | "connected" | "error"
 
@@ -13,12 +15,25 @@ export interface WalletContextType {
   username: string | null;
   avatarColor: string | null;
   error: string | null;
+  network: NetworkName;
+  networkDisplayName: string;
+  balance: string;
+  balanceUsd: string;
+  isLoading: boolean;
+  supportedNetworks: NetworkName[];
+  
+  // Connection methods
   connect: (address?: string) => Promise<void>;
   connectMetaMask: () => Promise<void>;
+  disconnect: () => void;
+  
+  // Wallet management
   generateNewWallet: (password: string, name?: string) => Promise<string>;
   importWalletFromMnemonic: (mnemonic: string, password: string, name?: string) => Promise<string>;
   importWalletFromPrivateKey: (privateKey: string, password: string, name?: string) => Promise<string>;
-  disconnect: () => void;
+  
+  // Network management
+  switchToNetwork: (networkName: NetworkName) => Promise<void>;
 }
 
 // Response type for the /api/user/connect endpoint
@@ -28,15 +43,63 @@ interface ConnectResponse {
   avatarColor: string;
 }
 
+// Default network prices in USD (approximations)
+const DEFAULT_PRICES: Record<string, number> = {
+  'ethereum': 3500,
+  'polygon': 0.60,
+  'bsc': 300
+};
+
 const WalletContext = createContext<WalletContextType | undefined>(undefined)
 
 export function WalletProvider({ children }: { children: ReactNode }) {
+  // Connection states
   const [status, setStatus] = useState<WalletStatus>("disconnected")
   const [userId, setUserId] = useState<number | null>(null)
   const [username, setUsername] = useState<string | null>(null)
   const [avatarColor, setAvatarColor] = useState<string | null>(null)
   const [walletAddress, setWalletAddress] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  
+  // Network states
+  const [network, setNetwork] = useState<NetworkName>("ethereum")
+  const [balance, setBalance] = useState<string>("0.0")
+  const [balanceUsd, setBalanceUsd] = useState<string>("$0.00")
+  const [isLoading, setIsLoading] = useState<boolean>(false)
+  
+  // List of supported networks
+  const supportedNetworks: NetworkName[] = ['ethereum', 'polygon', 'bsc'];
+  
+  // Update balance when address or network changes
+  useEffect(() => {
+    if (walletAddress && status === "connected") {
+      updateBalance();
+    }
+  }, [walletAddress, network, status]);
+  
+  // Function to update balance
+  const updateBalance = async () => {
+    if (!walletAddress) return;
+    
+    try {
+      setIsLoading(true);
+      
+      // Get network provider
+      const provider = getProvider(network);
+      const balance = await provider.getBalance(walletAddress);
+      const formattedBalance = ethers.formatEther(balance);
+      setBalance(formattedBalance);
+      
+      // Calculate USD value (simplified for this example)
+      const price = DEFAULT_PRICES[network] || 0;
+      const balanceInUsd = parseFloat(formattedBalance) * price;
+      setBalanceUsd(`$${balanceInUsd.toFixed(2)}`);
+    } catch (error) {
+      console.error('Failed to update balance:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
   
   // Function to connect to MetaMask
   const connectMetaMask = async () => {
@@ -49,6 +112,21 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       
       if (address) {
         await connectToBackend(address)
+        
+        // Detect current network in MetaMask
+        if (window.ethereum && window.ethereum.chainId) {
+          const chainIdHex = window.ethereum.chainId;
+          const chainIdDec = parseInt(chainIdHex, 16);
+          
+          // Find matching network
+          const networkEntry = Object.entries(CHAIN_CONFIGS).find(
+            ([_, config]) => config.chainId === chainIdDec
+          );
+          
+          if (networkEntry) {
+            setNetwork(networkEntry[0] as NetworkName);
+          }
+        }
       } else {
         throw new Error("Failed to connect to MetaMask")
       }
@@ -58,6 +136,26 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       setStatus("error")
     }
   }
+  
+  // Function to switch networks
+  const switchToNetwork = async (networkName: NetworkName) => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      
+      if (status === "connected" && window.ethereum) {
+        await switchNetwork(networkName);
+      }
+      
+      setNetwork(networkName);
+      await updateBalance();
+    } catch (error) {
+      console.error(`Failed to switch to ${networkName}:`, error);
+      setError(error instanceof Error ? error.message : `Failed to switch to ${networkName}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
   
   // Function to generate a new wallet
   const generateNewWallet = async (password: string, name?: string): Promise<string> => {
@@ -129,6 +227,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       setWalletAddress(address)
       setStatus("connected")
       setError(null)
+      
+      // Update balance after connecting
+      await updateBalance()
     } catch (error) {
       console.error('Failed to connect to backend:', error)
       setError('Failed to connect wallet to backend')
@@ -164,10 +265,15 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     setWalletAddress(null)
     setStatus("disconnected")
     setError(null)
+    setBalance("0.0")
+    setBalanceUsd("$0.00")
   }
   
   // Calculate shortened address for display
   const shortAddress = walletAddress ? shortenAddress(walletAddress) : null
+  
+  // Get network display name
+  const networkDisplayName = CHAIN_CONFIGS[network].chainName
   
   return (
     <WalletContext.Provider
@@ -179,12 +285,19 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         username,
         avatarColor,
         error,
+        network,
+        networkDisplayName,
+        balance,
+        balanceUsd,
+        isLoading,
+        supportedNetworks,
         connect,
         connectMetaMask,
         generateNewWallet,
         importWalletFromMnemonic,
         importWalletFromPrivateKey,
-        disconnect
+        disconnect,
+        switchToNetwork
       }}
     >
       {children}
