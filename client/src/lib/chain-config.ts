@@ -38,7 +38,7 @@ export const CHAIN_CONFIGS: Record<NetworkName, ChainConfig> = {
       symbol: 'ETH',
       decimals: 18
     },
-    rpcUrls: ['https://eth.public-rpc.com', 'https://rpc.ankr.com/eth'],
+    rpcUrls: ['https://ethereum.publicnode.com', 'https://eth.llamarpc.com', 'https://rpc.ankr.com/eth'],
     blockExplorerUrls: ['https://etherscan.io'],
     iconUrl: 'https://cryptologos.cc/logos/ethereum-eth-logo.png',
     testnet: false

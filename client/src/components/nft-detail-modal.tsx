@@ -4,7 +4,7 @@ import { NftWithCollection } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { getNftAttributes, formatRelativeTime, formatShortAddress } from "@/lib/nft-data";
-import { useWallet } from "@/lib/wallet.tsx";
+import { useWallet } from "@/lib/wallet";
 import { Skeleton } from "@/components/ui/skeleton";
 import SendNftModal from "./send-nft-modal";
 

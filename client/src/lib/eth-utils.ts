@@ -60,17 +60,22 @@ export const lookupEnsName = async (address: string): Promise<string | null> => 
  * @returns The resolved Ethereum address or null if invalid
  */
 export const validateAndResolveAddress = async (input: string): Promise<string | null> => {
-  // Check if input is a valid Ethereum address
-  if (ethers.isAddress(input)) {
-    return input;
+  try {
+    // Check if input is a valid Ethereum address
+    if (ethers.isAddress(input)) {
+      return input;
+    }
+    
+    // Check if input might be an ENS name (contains dot/period)
+    if (input && input.indexOf('.') !== -1) {
+      return await resolveEnsName(input);
+    }
+    
+    return null;
+  } catch (error) {
+    console.error("Error validating/resolving address:", error);
+    return null;
   }
-  
-  // Check if input might be an ENS name
-  if (input.includes('.')) {
-    return await resolveEnsName(input);
-  }
-  
-  return null;
 };
 
 // Generate a mock Ethereum address

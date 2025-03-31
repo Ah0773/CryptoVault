@@ -6,7 +6,7 @@ import NftCard from "@/components/nft-card";
 import StatCard from "@/components/stat-card";
 import TransactionTable from "@/components/transaction-table";
 import NftDetailModal from "@/components/nft-detail-modal";
-import { useWallet } from "@/lib/wallet.tsx";
+import { useWallet } from "@/lib/wallet";
 import { NftWithCollection } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
