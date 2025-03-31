@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useWallet } from "@/hooks/useWallet";
 import { useToast } from "@/hooks/use-toast";
@@ -20,23 +20,23 @@ export default function ConnectWalletModal({ isOpen, onClose }: ConnectWalletMod
   const handleConnect = async (provider: string) => {
     try {
       setIsConnecting(true);
-      
+
       // Generate a mock address based on the provider for the demo
       const mockAddress = provider === 'metamask' ? 
         '0xf3b217c90acd7fcb5d5a4a61a289256f7a8c4' : 
         `0x${Math.random().toString(16).slice(2, 12)}...${Math.random().toString(16).slice(2, 6)}`;
-      
+
       // Connect the wallet through our hook
       await connect(mockAddress);
-      
+
       // Register the wallet with the server
       await apiRequest('POST', '/api/wallet/connect', { address: mockAddress });
-      
+
       toast({
         title: "Wallet Connected",
         description: "Your wallet has been successfully connected",
       });
-      
+
       onClose();
     } catch (error) {
       console.error("Failed to connect wallet:", error);
@@ -53,6 +53,8 @@ export default function ConnectWalletModal({ isOpen, onClose }: ConnectWalletMod
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="bg-gray-800 border-gray-700 text-white sm:max-w-md">
+        <DialogTitle>Connect Wallet</DialogTitle>
+        <DialogDescription>Choose your preferred wallet to connect to the application.</DialogDescription>
         <div className="text-center mb-6">
           <div className="w-16 h-16 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-full mx-auto mb-4 flex items-center justify-center">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-white" viewBox="0 0 20 20" fill="currentColor">
@@ -62,7 +64,7 @@ export default function ConnectWalletModal({ isOpen, onClose }: ConnectWalletMod
           <h2 className="text-2xl font-bold">Connect Your Wallet</h2>
           <p className="text-gray-400 mt-2">Choose a wallet to connect to the NFT Wallet app</p>
         </div>
-        
+
         <div className="space-y-3">
           <Button 
             onClick={() => handleConnect('metamask')} 
@@ -88,7 +90,7 @@ export default function ConnectWalletModal({ isOpen, onClose }: ConnectWalletMod
               <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
             </svg>
           </Button>
-          
+
           <Button 
             onClick={() => handleConnect('coinbase')} 
             disabled={isConnecting}
@@ -107,7 +109,7 @@ export default function ConnectWalletModal({ isOpen, onClose }: ConnectWalletMod
               <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
             </svg>
           </Button>
-          
+
           <Button 
             onClick={() => handleConnect('walletconnect')} 
             disabled={isConnecting}
@@ -127,7 +129,7 @@ export default function ConnectWalletModal({ isOpen, onClose }: ConnectWalletMod
             </svg>
           </Button>
         </div>
-        
+
         <div className="mt-6 text-center">
           <p className="text-sm text-gray-400">
             By connecting your wallet, you agree to our <a href="#" className="text-indigo-400 hover:underline">Terms of Service</a> and <a href="#" className="text-indigo-400 hover:underline">Privacy Policy</a>

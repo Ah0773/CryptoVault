@@ -61,9 +61,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
       </div>
       <nav className="flex-1 p-5 space-y-2">
         {navItems.map(item => (
-          <Link key={item.path} href={item.path}>
-            <a
-              className={cn(
+          <Link key={item.path} href={item.path} className={cn(
                 "flex items-center space-x-3 p-3 rounded-lg transition",
                 location === item.path 
                   ? "bg-indigo-500 bg-opacity-20 text-indigo-300 border-l-4 border-indigo-500" 
@@ -72,8 +70,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             >
               {item.icon}
               <span>{item.name}</span>
-            </a>
-          </Link>
+            </Link>
         ))}
       </nav>
       <div className="p-5 border-t border-gray-700">
