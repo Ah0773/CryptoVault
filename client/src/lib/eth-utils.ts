@@ -290,20 +290,12 @@ export const isEnsNameAvailable = async (ensName: string): Promise<boolean> => {
     // Ensure the name has .eth suffix
     const fullName = ensName.endsWith('.eth') ? ensName : `${ensName}.eth`;
     
-    try {
-      // Try to resolve the name - if it resolves to an address, it's taken
-      const provider = getProvider('ethereum');
-      const address = await provider.resolveName(fullName);
-      
-      // If there's no address, the name is available
-      return address === null;
-    } catch (providerError) {
-      console.warn("Provider error checking ENS name, using demo response:", providerError);
-      
-      // For demo purposes, use a hardcoded list of known ENS names
-      const knownNames = ['vitalik.eth', 'nick.eth', 'metamask.eth', 'uniswap.eth'];
-      return !knownNames.includes(fullName.toLowerCase());
-    }
+    // Try to resolve the name - if it resolves to an address, it's taken
+    const provider = getProvider('ethereum');
+    const address = await provider.resolveName(fullName);
+    
+    // If there's no address, the name is available
+    return address === null;
   } catch (error) {
     console.error("Error checking ENS name availability:", error);
     // Default to unavailable in case of errors

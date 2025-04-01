@@ -71,71 +71,22 @@ export const CHAIN_CONFIGS: Record<NetworkName, ChainConfig> = {
   }
 };
 
-// Cache providers to prevent creating new instances on every call
-const providerCache: Record<NetworkName, any> = {} as Record<NetworkName, any>;
-
-// Mock provider for fallback when RPC connections fail
-const createMockProvider = () => {
-  return {
-    getBalance: async () => {
-      // Return a mock balance as a BigInt (1 ETH = 10^18 wei)
-      return BigInt("1000000000000000000");
-    },
-    lookupAddress: async () => null,
-    resolveName: async () => null,
-    // Add other methods as needed with safe implementations
-  };
-};
-
 /**
  * Get a provider for a specific network
  * @param network The network name
- * @returns An ethers provider for the specified network or a mock provider if unavailable
+ * @returns An ethers provider for the specified network
  */
 export function getProvider(network: NetworkName): any {
-  // Return cached provider if available
-  if (providerCache[network]) {
-    return providerCache[network];
-  }
-  
   const config = CHAIN_CONFIGS[network];
   
+  // Since we're having TypeScript compatibility issues with ethers versions,
+  // use a more flexible approach with a type cast
   try {
-    // Try all available RPC URLs in sequence
-    for (const rpcUrl of config.rpcUrls) {
-      try {
-        // Try the v6 approach first
-        const provider = new (ethers as any).JsonRpcProvider(rpcUrl);
-        // Cache the provider
-        providerCache[network] = provider;
-        return provider;
-      } catch (innerError) {
-        console.warn(`Failed to connect to ${rpcUrl}:`, innerError);
-        // Continue to next URL
-      }
-    }
-    
-    // If all RPC URLs fail, try v5 approach with first URL
-    try {
-      const legacyProvider = new (ethers as any).providers.JsonRpcProvider(config.rpcUrls[0]);
-      providerCache[network] = legacyProvider;
-      return legacyProvider;
-    } catch (legacyError) {
-      console.warn(`Failed to create legacy provider:`, legacyError);
-      // Fall through to mock provider
-    }
-    
-    // If all else fails, return a mock provider for graceful degradation
-    console.warn(`Using mock provider for ${network} due to connection issues`);
-    const mockProvider = createMockProvider();
-    providerCache[network] = mockProvider;
-    return mockProvider;
+    // Try the v6 approach first
+    return new (ethers as any).JsonRpcProvider(config.rpcUrls[0]);
   } catch (error) {
-    console.error(`Error creating provider for ${network}:`, error);
-    // Return mock provider as last resort
-    const mockProvider = createMockProvider();
-    providerCache[network] = mockProvider;
-    return mockProvider;
+    // Fallback to v5 approach if v6 fails
+    return new (ethers as any).providers.JsonRpcProvider(config.rpcUrls[0]);
   }
 }
 

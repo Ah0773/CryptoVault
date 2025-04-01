@@ -26,7 +26,7 @@ export default function Home() {
   
   // Fetch NFT data
   const { 
-    data: nfts = [] as NftWithCollection[], 
+    data: nfts = [], 
     isLoading: isLoadingNfts,
     error: nftsError
   } = useQuery({
@@ -36,12 +36,7 @@ export default function Home() {
   
   // Fetch user stats
   const { 
-    data: stats = {
-      totalNfts: 0,
-      collections: 0,
-      floorValue: "0",
-      lastTransaction: "Never"
-    },
+    data: stats = {},
     isLoading: isLoadingStats,
   } = useQuery({
     queryKey: userId ? [`/api/user/${userId}/stats`] : [''],
@@ -49,7 +44,7 @@ export default function Home() {
   });
   
   // Fetch collections for filter
-  const { data: collections = [] as any[] } = useQuery({
+  const { data: collections = [] } = useQuery({
     queryKey: ["/api/collections"],
     enabled: status === "connected"
   });
@@ -82,8 +77,8 @@ export default function Home() {
         <Header />
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex items-center justify-center">
           <div className="text-center">
-            <h2 className="text-2xl font-display font-bold mb-4 dark:text-white">Welcome to MoonVault</h2>
-            <p className="mb-6 text-gray-600 dark:text-gray-300 max-w-md mx-auto">
+            <h2 className="text-2xl font-display font-bold mb-4">Welcome to MoonVault</h2>
+            <p className="mb-6 text-gray-600 max-w-md mx-auto">
               Connect your wallet to view and manage your crypto & NFT collection
             </p>
           </div>
@@ -101,8 +96,8 @@ export default function Home() {
         <div className="mb-8">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6">
             <div>
-              <h2 className="font-display text-2xl font-bold text-gray-900 dark:text-white">Your NFT Collection</h2>
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Manage and view your digital collectibles</p>
+              <h2 className="font-display text-2xl font-bold text-gray-900">Your NFT Collection</h2>
+              <p className="mt-1 text-sm text-gray-500">Manage and view your digital collectibles</p>
             </div>
             <div className="mt-4 sm:mt-0 flex items-center space-x-3">
               <div className="relative">
@@ -162,13 +157,13 @@ export default function Home() {
         {/* NFT Grid */}
         <div>
           <div className="flex items-center justify-between mb-6">
-            <h3 className="font-display text-lg font-bold dark:text-white">Featured NFTs</h3>
+            <h3 className="font-display text-lg font-bold">Featured NFTs</h3>
             <div className="flex space-x-2">
-              <button className="bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 p-2 rounded-lg">
-                <i className='bx bx-grid text-gray-700 dark:text-gray-300'></i>
+              <button className="bg-gray-200 hover:bg-gray-300 p-2 rounded-lg">
+                <i className='bx bx-grid text-gray-700'></i>
               </button>
-              <button className="bg-white dark:bg-gray-800 p-2 rounded-lg border border-gray-200 dark:border-gray-700">
-                <i className='bx bx-list-ul text-gray-700 dark:text-gray-300'></i>
+              <button className="bg-white p-2 rounded-lg border border-gray-200">
+                <i className='bx bx-list-ul text-gray-700'></i>
               </button>
             </div>
           </div>
@@ -176,24 +171,24 @@ export default function Home() {
           {isLoadingNfts ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               {[1, 2, 3, 4].map(i => (
-                <div key={i} className="animate-pulse bg-white dark:bg-gray-800 rounded-xl overflow-hidden shadow-sm border border-gray-100 dark:border-gray-700 h-[360px]">
-                  <div className="bg-gray-200 dark:bg-gray-700 h-64"></div>
+                <div key={i} className="animate-pulse bg-white rounded-xl overflow-hidden shadow-sm border border-gray-100 h-[360px]">
+                  <div className="bg-gray-200 h-64"></div>
                   <div className="p-4">
-                    <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-3/4 mb-2"></div>
-                    <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/2"></div>
+                    <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
+                    <div className="h-4 bg-gray-200 rounded w-1/2"></div>
                   </div>
                 </div>
               ))}
             </div>
           ) : nftsError ? (
-            <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 p-4 rounded-lg">
+            <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg">
               Failed to load NFTs. Please try again.
             </div>
           ) : featuredNfts.length === 0 ? (
-            <div className="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 p-8 rounded-lg text-center">
-              <i className='bx bx-image text-4xl mb-2 dark:text-gray-400'></i>
-              <h4 className="font-medium mb-2 dark:text-white">No NFTs Found</h4>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+            <div className="bg-gray-50 border border-gray-200 text-gray-700 p-8 rounded-lg text-center">
+              <i className='bx bx-image text-4xl mb-2'></i>
+              <h4 className="font-medium mb-2">No NFTs Found</h4>
+              <p className="text-sm text-gray-500 mb-4">
                 {searchQuery || collectionFilter !== "all" 
                   ? "No NFTs match your search criteria." 
                   : "You don't have any NFTs in your collection yet."}
