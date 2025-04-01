@@ -30,16 +30,16 @@ export default function Home() {
     isLoading: isLoadingNfts,
     error: nftsError
   } = useQuery({
-    queryKey: userId ? [`/api/nfts/${userId}`] : null,
+    queryKey: userId ? [`/api/nfts/${userId}`] : [''],
     enabled: status === "connected" && !!userId
   });
   
   // Fetch user stats
   const { 
-    data: stats,
+    data: stats = {},
     isLoading: isLoadingStats,
   } = useQuery({
-    queryKey: userId ? [`/api/user/${userId}/stats`] : null,
+    queryKey: userId ? [`/api/user/${userId}/stats`] : [''],
     enabled: status === "connected" && !!userId
   });
   

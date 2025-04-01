@@ -70,20 +70,20 @@ export default function NFTGalleryPage() {
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   
   // Fetch user info if connected
-  const { data: userData, isLoading: userLoading } = useQuery({
-    queryKey: address ? ['/api/user', address] : null,
+  const { data: userData = {}, isLoading: userLoading } = useQuery({
+    queryKey: address ? ['/api/user', address] : [''],
     enabled: !!address,
   });
   
   // Fetch collections
-  const { data: collections, isLoading: collectionsLoading } = useQuery({
+  const { data: collections = [], isLoading: collectionsLoading } = useQuery({
     queryKey: ['/api/collections'],
   });
   
   // Fetch NFTs for the user
-  const { data: nfts, isLoading: nftsLoading } = useQuery({
-    queryKey: userData ? ['/api/nfts', userData.id] : null,
-    enabled: !!userData,
+  const { data: nfts = [], isLoading: nftsLoading } = useQuery({
+    queryKey: userData && 'id' in userData ? ['/api/nfts', userData.id] : [''],
+    enabled: !!userData && 'id' in userData,
   });
   
   // Apply filters and sorting to the NFT list
