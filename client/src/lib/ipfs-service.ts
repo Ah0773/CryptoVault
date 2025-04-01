@@ -7,9 +7,9 @@ import { envConfig } from './env-config';
 // Get IPFS Gateway from environment configuration
 const IPFS_GATEWAY = envConfig.ipfsGateway;
 
-// API endpoint for uploading to IPFS
-// In production, we might use Pinata, Infura IPFS, or NFT.Storage
-const MOCK_UPLOAD_ENDPOINT = '/api/ipfs/upload';
+// API endpoints for IPFS
+const UPLOAD_ENDPOINT = '/api/ipfs/upload';
+const METADATA_ENDPOINT = '/api/ipfs/metadata';
 
 /**
  * Uploads a file to IPFS
@@ -19,25 +19,33 @@ const MOCK_UPLOAD_ENDPOINT = '/api/ipfs/upload';
  */
 export async function uploadFileToIPFS(file: File): Promise<string> {
   try {
-    // For demo purposes, we'll mock the IPFS upload
-    // In a real implementation, this would call an IPFS service API
-    
+    // Create form data with the file
     const formData = new FormData();
     formData.append('file', file);
     
-    // In a real implementation, we would call:
-    // const response = await fetch(UPLOAD_ENDPOINT, {
-    //   method: 'POST',
-    //   body: formData
-    // });
+    // Call our server API to upload to IPFS
+    const response = await fetch(UPLOAD_ENDPOINT, {
+      method: 'POST',
+      body: formData
+    });
     
-    // Mock response - in real implementation, this would be parsed from the API response
-    const mockCid = `ipfs-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9]/g, '')}`;
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to upload file to IPFS');
+    }
     
-    return mockCid;
+    // Parse the response to get the CID
+    const data = await response.json();
+    
+    if (!data.success || !data.cid) {
+      throw new Error('Invalid response from IPFS upload');
+    }
+    
+    console.log(`File uploaded to IPFS: ${data.cid}`);
+    return data.cid;
   } catch (error) {
     console.error('Error uploading file to IPFS:', error);
-    throw new Error('Failed to upload file to IPFS');
+    throw new Error(error instanceof Error ? error.message : 'Failed to upload file to IPFS');
   }
 }
 
@@ -59,20 +67,34 @@ export async function uploadMetadataToIPFS(metadata: {
       metadata.image = `ipfs://${metadata.image}`;
     }
     
-    // Convert metadata to JSON string
-    const metadataJSON = JSON.stringify(metadata);
+    console.log(`Uploading metadata for: ${metadata.name}`);
     
-    // Create a blob from the JSON
-    const blob = new Blob([metadataJSON], { type: 'application/json' });
-    const file = new File([blob], `${metadata.name.replace(/[^a-zA-Z0-9]/g, '')}-metadata.json`, { type: 'application/json' });
+    // Call our server API to upload metadata
+    const response = await fetch(METADATA_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ metadata }),
+    });
     
-    // Upload the metadata JSON file to IPFS
-    const cid = await uploadFileToIPFS(file);
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Failed to upload metadata to IPFS');
+    }
     
-    return cid;
+    // Parse the response to get the CID
+    const data = await response.json();
+    
+    if (!data.success || !data.cid) {
+      throw new Error('Invalid response from IPFS metadata upload');
+    }
+    
+    console.log(`Metadata uploaded to IPFS: ${data.cid}`);
+    return data.cid;
   } catch (error) {
     console.error('Error uploading metadata to IPFS:', error);
-    throw new Error('Failed to upload metadata to IPFS');
+    throw new Error(error instanceof Error ? error.message : 'Failed to upload metadata to IPFS');
   }
 }
 

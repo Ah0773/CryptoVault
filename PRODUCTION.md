@@ -86,8 +86,41 @@ By default, the application uses `https://ipfs.io/ipfs/` as the IPFS gateway. Fo
 
 1. Never expose private keys or API secrets in client-side code
 2. Use HTTPS for all production deployments
-3. Consider implementing rate limiting for the API
-4. Regularly audit dependencies for vulnerabilities using `npm audit`
+3. Regularly audit dependencies for vulnerabilities using `npm audit`
+
+## Performance Optimization
+
+### API Rate Limiting
+
+The application includes built-in rate limiting to protect against abuse and ensure fair usage. Configure these environment variables:
+
+```
+# Rate limiting settings - defaults shown below
+RATE_LIMIT_WINDOW_MS=60000    # 1 minute window
+RATE_LIMIT_MAX_REQUESTS=100   # 100 requests per minute allowed
+```
+
+The system uses two levels of rate limiting:
+- Standard rate limiting for most API endpoints
+- More strict rate limiting for resource-intensive operations like IPFS uploads and NFT minting
+
+### API Response Caching
+
+Response caching is implemented for read-only endpoints to improve performance and reduce server load:
+
+```
+# Caching settings
+CACHE_TTL=3600  # Default cache TTL in seconds (1 hour)
+```
+
+Different endpoints use customized TTL values based on how frequently their data changes:
+- NFT collections: 10 minutes
+- User profiles: 5 minutes
+- NFT details: 5 minutes
+- Transaction history: 2 minutes
+- User stats: 1 minute
+
+The system automatically invalidates relevant caches after data-modifying operations to ensure data consistency.
 
 ## Monitoring and Maintenance
 
