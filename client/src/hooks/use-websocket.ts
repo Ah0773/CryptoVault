@@ -137,13 +137,16 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
   // Auto-connect on mount if specified
   useEffect(() => {
     let mounted = true;
-    
-    if (autoConnect && mounted) {
-      // Prevent multiple connection attempts
-      if (!ws.current || ws.current.readyState !== WebSocket.OPEN) {
-        connect();
+    const connectOnce = () => {
+      if (mounted && autoConnect) {
+        // Only connect if no connection exists yet or closed
+        if (!ws.current || (ws.current.readyState !== WebSocket.OPEN && ws.current.readyState !== WebSocket.CONNECTING)) {
+          connect();
+        }
       }
-    }
+    };
+    
+    connectOnce();
     
     // Clean up on unmount
     return () => {
