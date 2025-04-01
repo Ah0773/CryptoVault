@@ -129,6 +129,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const transaction = insertTransactionSchema.parse(req.body);
       const result = await storage.createTransaction(transaction);
+      
+      // Notify connected clients about the new transaction
+      if ((global as any).broadcastToClients) {
+        // Format a user-friendly message based on transaction type
+        let message = "NFT transaction completed";
+        
+        if (transaction.type === 'mint') {
+          message = "New NFT minted";
+        } else if (transaction.type === 'transfer') {
+          message = "NFT transferred to a new owner";
+        } else if (transaction.type === 'sale') {
+          message = transaction.price 
+            ? `NFT sold for ${transaction.price} ${transaction.currencySymbol || 'ETH'}`
+            : "NFT sold";
+        }
+        
+        (global as any).broadcastToClients({
+          type: 'transaction_completed',
+          transactionId: result.id,
+          transactionType: transaction.type,
+          nftId: transaction.nftId,
+          message,
+          timestamp: new Date().toISOString()
+        });
+      }
+      
       return res.json(result);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -184,6 +210,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const nft = insertNftSchema.parse(req.body);
       const result = await storage.createNft(nft);
+      
+      // Notify connected clients about the new NFT
+      if ((global as any).broadcastToClients) {
+        (global as any).broadcastToClients({
+          type: 'nft_minted',
+          nftId: result.id,
+          nftName: result.name,
+          user: 'User',  // In a real app, we'd include the actual username
+          timestamp: new Date().toISOString()
+        });
+      }
+      
       return res.json(result);
     } catch (error) {
       if (error instanceof z.ZodError) {
