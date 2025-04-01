@@ -1,17 +1,36 @@
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
-import { useWallet } from "@/hooks/use-wallet";
+import { useWallet } from "@/lib/wallet";
+import { 
+  Home, 
+  Image, 
+  History, 
+  Star, 
+  Settings, 
+  PlusCircle, 
+  Layers
+} from "lucide-react";
 
 const navItems = [
-  { name: "My Collection", href: "/", icon: "image" },
-  { name: "Transactions", href: "/transactions", icon: "exchange-alt" },
-  { name: "Favorites", href: "/favorites", icon: "star" },
-  { name: "Settings", href: "/settings", icon: "cog" },
+  { name: "Dashboard", href: "/", icon: <Home className="w-4 h-4 mr-3" /> },
+  { name: "NFT Gallery", href: "/nft-gallery", icon: <Layers className="w-4 h-4 mr-3" /> },
+  { name: "Create NFT", href: "/create-nft", icon: <PlusCircle className="w-4 h-4 mr-3" /> },
+  { name: "Transactions", href: "/transactions", icon: <History className="w-4 h-4 mr-3" /> },
+  { name: "Favorites", href: "/favorites", icon: <Star className="w-4 h-4 mr-3" /> },
+  { name: "Settings", href: "/settings", icon: <Settings className="w-4 h-4 mr-3" /> },
 ];
 
 export default function Sidebar() {
   const [location] = useLocation();
-  const { wallet } = useWallet();
+  const { 
+    status, 
+    walletAddress, 
+    balance, 
+    balanceUsd,
+    network 
+  } = useWallet();
+  
+  const isConnected = status === "connected";
   
   return (
     <aside className="bg-white border-r border-gray-200 w-full md:w-64 md:flex md:flex-col md:min-h-screen hidden md:block">
@@ -39,23 +58,25 @@ export default function Sidebar() {
                     : "text-gray-700 hover:text-primary transition-colors"
                 )}
               >
-                <i className={`fas fa-${item.icon} mr-3`}></i>
+                {item.icon}
                 <span>{item.name}</span>
               </Link>
             </li>
           ))}
         </ul>
       </nav>
-      {wallet.isConnected && (
+      {isConnected && (
         <div className="p-6 border-t border-gray-200">
           <div className="bg-gray-100 rounded-lg p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-gray-600">ETH Balance</span>
-              <span className="text-sm font-bold">{wallet.balance} ETH</span>
+              <span className="text-sm font-medium text-gray-600">
+                {network === 'ethereum' ? 'ETH' : network === 'polygon' ? 'MATIC' : 'BNB'} Balance
+              </span>
+              <span className="text-sm font-bold">{balance}</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-gray-600">USD Value</span>
-              <span className="text-sm font-bold">${wallet.balanceUsd}</span>
+              <span className="text-sm font-bold">{balanceUsd}</span>
             </div>
           </div>
         </div>

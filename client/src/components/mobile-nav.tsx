@@ -2,19 +2,37 @@ import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { useWallet } from "@/hooks/use-wallet";
+import { useWallet } from "@/lib/wallet";
+import { 
+  Home, 
+  Layers, 
+  PlusCircle,
+  History, 
+  Star, 
+  Settings,
+  Menu
+} from "lucide-react";
 
 const navItems = [
-  { name: "Collection", href: "/", icon: "image" },
-  { name: "Transactions", href: "/transactions", icon: "exchange-alt" },
-  { name: "Favorites", href: "/favorites", icon: "star" },
-  { name: "Settings", href: "/settings", icon: "cog" },
+  { name: "Dashboard", href: "/", icon: <Home className="w-4 h-4 mb-1" /> },
+  { name: "NFT Gallery", href: "/nft-gallery", icon: <Layers className="w-4 h-4 mb-1" /> },
+  { name: "Create NFT", href: "/create-nft", icon: <PlusCircle className="w-4 h-4 mb-1" /> },
+  { name: "Transactions", href: "/transactions", icon: <History className="w-4 h-4 mb-1" /> },
+  { name: "Favorites", href: "/favorites", icon: <Star className="w-4 h-4 mb-1" /> },
 ];
 
 export function MobileNav() {
   const [location] = useLocation();
   const [open, setOpen] = useState(false);
-  const { wallet } = useWallet();
+  const { 
+    status, 
+    walletAddress, 
+    balance, 
+    balanceUsd, 
+    network
+  } = useWallet();
+  
+  const isConnected = status === "connected";
   
   return (
     <>
@@ -24,7 +42,7 @@ export function MobileNav() {
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <button className="text-gray-700">
-              <i className="fas fa-bars"></i>
+              <Menu className="w-6 h-6" />
             </button>
           </SheetTrigger>
           <SheetContent side="left" className="p-0">
@@ -54,23 +72,25 @@ export function MobileNav() {
                             : "text-gray-700 hover:text-primary transition-colors"
                         )}
                       >
-                        <i className={`fas fa-${item.icon} mr-3`}></i>
-                        <span>{item.name}</span>
+                        {item.icon}
+                        <span className="ml-3">{item.name}</span>
                       </Link>
                     </li>
                   ))}
                 </ul>
               </nav>
-              {wallet.isConnected && (
+              {isConnected && (
                 <div className="p-6 border-t border-gray-200">
                   <div className="bg-gray-100 rounded-lg p-4">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm font-medium text-gray-600">ETH Balance</span>
-                      <span className="text-sm font-bold">{wallet.balance} ETH</span>
+                      <span className="text-sm font-medium text-gray-600">
+                        {network === 'ethereum' ? 'ETH' : network === 'polygon' ? 'MATIC' : 'BNB'} Balance
+                      </span>
+                      <span className="text-sm font-bold">{balance}</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-gray-600">USD Value</span>
-                      <span className="text-sm font-bold">${wallet.balanceUsd}</span>
+                      <span className="text-sm font-bold">{balanceUsd}</span>
                     </div>
                   </div>
                 </div>
@@ -90,7 +110,7 @@ export function MobileNav() {
                 location === item.href ? "text-primary" : "text-gray-600"
               )}
             >
-              <i className={`fas fa-${item.icon}`}></i>
+              {item.icon}
               <span className="text-xs mt-1">{item.name}</span>
             </button>
           </Link>
