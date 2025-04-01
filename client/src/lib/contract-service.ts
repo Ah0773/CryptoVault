@@ -47,8 +47,9 @@ const TESTNET_CHAIN_IDS: Record<NetworkName, number> = {
  * @returns The contract instance
  */
 export async function getNFTContract(network: NetworkName, signer?: ethers.Signer) {
-  // Determine if we should use testnet (for development)
-  const useTestnet = true; // Toggle this based on environment
+  // Determine if we should use testnet or mainnet
+  // Check environment to determine if we should use testnet
+  const useTestnet = import.meta.env.MODE === 'development';
   
   // Get the correct contract address based on network environment
   const contractAddress = useTestnet 
