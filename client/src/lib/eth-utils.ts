@@ -1,5 +1,5 @@
 import { ethers } from "ethers";
-import { getProvider } from "./chain-config";
+import { getProvider, NetworkName } from "./chain-config";
 
 // ENS (Ethereum Name Service) resolution functions
 
@@ -334,6 +334,40 @@ export const registerEnsName = async (ensName: string, address: string): Promise
     return false;
   }
 };
+
+/**
+ * Function to display testnet faucet information to help users get testnet tokens
+ * @param network The network to get testnet tokens for
+ * @returns Instructions for getting testnet tokens
+ */
+export function getTestnetFaucetInfo(network: NetworkName): { name: string, url: string, instructions: string } {
+  switch(network) {
+    case 'ethereum':
+      return {
+        name: 'Sepolia Faucet',
+        url: 'https://sepoliafaucet.com',
+        instructions: 'Go to the Sepolia Faucet website, connect with Alchemy, and request testnet ETH.'
+      };
+    case 'polygon':
+      return {
+        name: 'Mumbai Faucet',
+        url: 'https://mumbaifaucet.com',
+        instructions: 'Visit the Mumbai Faucet, connect your wallet, and request MATIC tokens.'
+      };
+    case 'bsc':
+      return {
+        name: 'BSC Testnet Faucet',
+        url: 'https://testnet.bnbchain.org/faucet-smart',
+        instructions: 'Go to the BSC Testnet Faucet and enter your wallet address to receive test BNB.'
+      };
+    default:
+      return {
+        name: 'Sepolia Faucet',
+        url: 'https://sepoliafaucet.com',
+        instructions: 'Go to the Sepolia Faucet website, connect with Alchemy, and request testnet ETH.'
+      };
+  }
+}
 
 // Add TypeScript type definitions for Phantom wallet
 declare global {

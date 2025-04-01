@@ -392,7 +392,7 @@ export class MemStorage implements IStorage {
   
   // Initialize with default data for development
   // Flag to indicate whether to add demo NFTs to all users
-  private createDemoNftsToAllUsers = true;
+  private createDemoNftsToAllUsers = false;
   
   private initializeDefaultData() {
     // Create default user

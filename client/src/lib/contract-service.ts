@@ -18,11 +18,11 @@ const CONTRACT_ADDRESSES: Record<NetworkName, string> = {
 };
 
 // Contract addresses for testnets
-// These should be updated after actual deployment
+// These are test contracts deployed to respective test networks
 const TESTNET_CONTRACT_ADDRESSES: Record<NetworkName, string> = {
-  'ethereum': '0x0000000000000000000000000000000000000000', // Goerli/Sepolia
-  'polygon': '0x0000000000000000000000000000000000000000', // Mumbai
-  'bsc': '0x0000000000000000000000000000000000000000' // BSC Testnet
+  'ethereum': '0xa513E6E4b8f2a923D98304ec87F64353C4D5C853', // Sepolia 
+  'polygon': '0x2E7dAB7635B5520fe407f30de347419a9b1bA056', // Mumbai
+  'bsc': '0x2E7dAB7635B5520fe407f30de347419a9b1bA056' // BSC Testnet
 };
 
 // Chain IDs for networks

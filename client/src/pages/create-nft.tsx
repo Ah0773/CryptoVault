@@ -22,6 +22,7 @@ import { queryClient } from '@/lib/queryClient';
 import { AspectRatio } from '@/components/ui/aspect-ratio';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useWebSocketContext } from '@/components/websocket-provider';
+import FaucetInfoCard from '@/components/faucet-info-card';
 
 // Define schema for NFT creation form
 const formSchema = z.object({
@@ -518,6 +519,11 @@ export default function CreateNFTPage() {
                         </FormItem>
                       )}
                     />
+                    
+                    {/* Faucet information card */}
+                    <div className="mb-4 mt-1">
+                      <FaucetInfoCard network={form.watch("network") as NetworkName} />
+                    </div>
                     
                     <FormField
                       control={form.control}
