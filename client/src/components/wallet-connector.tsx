@@ -19,6 +19,8 @@ import SavedWallets from "@/components/saved-wallets";
 import NetworkSelector from "@/components/network-selector";
 import NetworkConnectionWizard from "@/components/network-connection-wizard";
 import EnsRegisterModal from "@/components/ens-register-modal";
+import WalletSafetyChecklist from "@/components/wallet-safety-checklist";
+import WalletConnectionSuccess from "@/components/wallet-connection-success";
 import { useToast } from "@/hooks/use-toast";
 import { 
   Wallet, 
@@ -63,6 +65,8 @@ export default function WalletConnector() {
   const [showSavedWallets, setShowSavedWallets] = useState(false);
   const [showEnsRegister, setShowEnsRegister] = useState(false);
   const [showNetworkWizard, setShowNetworkWizard] = useState(false);
+  const [showConnectionSuccess, setShowConnectionSuccess] = useState(false);
+  const [connectedWalletType, setConnectedWalletType] = useState<'native' | 'metamask' | 'phantom' | 'other'>('other');
   const [ensName, setEnsName] = useState<string | null>(null);
   const [isLoadingEns, setIsLoadingEns] = useState(false);
   
@@ -76,6 +80,34 @@ export default function WalletConnector() {
       });
     }
   }, [error, status, toast]);
+  
+  // Show connection success dialog when wallet is connected
+  useEffect(() => {
+    if (status === "connected" && walletAddress) {
+      // Determine the wallet type
+      let walletType: 'native' | 'metamask' | 'phantom' | 'other' = 'other';
+      
+      // Check if the wallet is coming from a provider
+      if (typeof window !== 'undefined') {
+        const ethereumProvider = window.ethereum as any;
+        const phantomProvider = (window as any).phantom;
+        
+        if (ethereumProvider?.isMetaMask) {
+          walletType = 'metamask';
+        } else if (phantomProvider) {
+          walletType = 'phantom';
+        } else {
+          // If not from an external provider, it's our native wallet
+          walletType = 'native';
+        }
+      } else {
+        walletType = 'native';
+      }
+      
+      setConnectedWalletType(walletType);
+      setShowConnectionSuccess(true);
+    }
+  }, [status, walletAddress]);
   
   // Check for ENS name when wallet is connected
   useEffect(() => {
@@ -179,13 +211,16 @@ export default function WalletConnector() {
         
         {/* Wallet Options Dialog */}
         <Dialog open={showWalletOptions} onOpenChange={setShowWalletOptions}>
-          <DialogContent className="sm:max-w-[425px]">
+          <DialogContent className="sm:max-w-[500px]">
             <DialogHeader>
               <DialogTitle>Connect a Wallet</DialogTitle>
               <DialogDescription>
                 Choose how you want to connect to MoonVault
               </DialogDescription>
             </DialogHeader>
+            
+
+            
             <div className="grid gap-4 py-4">
               <Button 
                 onClick={handleCreateWallet}
@@ -447,6 +482,14 @@ export default function WalletConnector() {
       <NetworkConnectionWizard
         open={showNetworkWizard}
         onClose={() => setShowNetworkWizard(false)}
+      />
+      
+      {/* Connection Success Dialog with Wallet Safety Checklist */}
+      <WalletConnectionSuccess
+        open={showConnectionSuccess}
+        onClose={() => setShowConnectionSuccess(false)}
+        walletAddress={walletAddress || ''}
+        walletType={connectedWalletType}
       />
     </div>
   );
