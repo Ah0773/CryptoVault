@@ -44,7 +44,10 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
 
   // Connect to WebSocket
   const connect = useCallback(() => {
-    if (ws.current?.readyState === WebSocket.OPEN) return;
+    // If already connected or connecting, don't try to connect again
+    if (ws.current && (ws.current.readyState === WebSocket.OPEN || ws.current.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
     
     try {
       const wsUrl = getWebSocketUrl();
@@ -67,19 +70,28 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
       };
       
       socket.onclose = (event) => {
-        setStatus('closed');
-        if (onClose) onClose(event);
-        
-        // Attempt to reconnect if not closed intentionally
-        if (reconnectCount.current < reconnectAttempts) {
-          reconnectCount.current += 1;
-          setTimeout(() => connect(), reconnectInterval);
+        // Only set status to closed if this is the current socket
+        if (ws.current === socket) {
+          setStatus('closed');
+          if (onClose) onClose(event);
+          
+          // Attempt to reconnect if not closed intentionally and below max attempts
+          if (reconnectCount.current < reconnectAttempts) {
+            reconnectCount.current += 1;
+            console.log(`WebSocket closed. Reconnecting (attempt ${reconnectCount.current}/${reconnectAttempts})...`);
+            setTimeout(() => connect(), reconnectInterval);
+          } else if (reconnectCount.current >= reconnectAttempts) {
+            console.log(`WebSocket reconnection failed after ${reconnectAttempts} attempts.`);
+          }
         }
       };
       
       socket.onerror = (event) => {
-        setStatus('error');
-        if (onError) onError(event);
+        // Only set status to error if this is the current socket
+        if (ws.current === socket) {
+          setStatus('error');
+          if (onError) onError(event);
+        }
       };
       
       ws.current = socket;
@@ -92,8 +104,19 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
   // Disconnect from WebSocket
   const disconnect = useCallback(() => {
     if (ws.current) {
-      ws.current.close();
-      ws.current = null;
+      try {
+        // Only close if not already closing or closed
+        if (ws.current.readyState !== WebSocket.CLOSING && ws.current.readyState !== WebSocket.CLOSED) {
+          ws.current.onclose = null; // Remove our onclose handler to prevent reconnect attempts
+          ws.current.onerror = null; // Remove error handler
+          ws.current.close(1000, "Closed by client"); // 1000 is normal closure
+        }
+      } catch (error) {
+        console.error("Error closing WebSocket:", error);
+      } finally {
+        ws.current = null;
+        setStatus('closed');
+      }
     }
   }, []);
 
@@ -113,12 +136,18 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
 
   // Auto-connect on mount if specified
   useEffect(() => {
-    if (autoConnect) {
-      connect();
+    let mounted = true;
+    
+    if (autoConnect && mounted) {
+      // Prevent multiple connection attempts
+      if (!ws.current || ws.current.readyState !== WebSocket.OPEN) {
+        connect();
+      }
     }
     
     // Clean up on unmount
     return () => {
+      mounted = false;
       disconnect();
     };
   }, [autoConnect, connect, disconnect]);

@@ -28,23 +28,51 @@ interface WebSocketProviderProps {
 export function WebSocketProvider({ children }: WebSocketProviderProps) {
   const { toast } = useToast();
   const [notifications, setNotifications] = useState<Array<{ id: string; title: string; message: string }>>([]);
+  const [connectionRetries, setConnectionRetries] = useState(0);
+  const maxRetries = 5;
   
-  // Initialize WebSocket connection
+  // Initialize WebSocket connection with limited retries
   const { status, lastMessage, sendMessage } = useWebSocket({
     onOpen: () => {
-      toast({
-        title: "Connected to MoonVault",
-        description: "You will receive real-time updates for your NFTs.",
-        variant: "default",
+      // Only show connection message on first connect or after connection issues
+      if (connectionRetries > 0) {
+        toast({
+          title: "Connected to MoonVault",
+          description: "You will receive real-time updates for your NFTs.",
+          variant: "default",
+        });
+      }
+      // Reset retry counter on successful connection
+      setConnectionRetries(0);
+    },
+    onClose: () => {
+      // Track connection retries
+      setConnectionRetries(prev => {
+        const newCount = prev + 1;
+        // Only notify on first few disconnects to avoid spamming
+        if (newCount === maxRetries) {
+          toast({
+            title: "Connection Issues",
+            description: "Having trouble maintaining connection to the server.",
+            variant: "destructive",
+          });
+        }
+        return newCount;
       });
     },
     onError: () => {
-      toast({
-        title: "Connection Error",
-        description: "Could not connect to MoonVault real-time service.",
-        variant: "destructive",
-      });
-    }
+      // Only show error on first few attempts
+      if (connectionRetries < 2) {
+        toast({
+          title: "Connection Error",
+          description: "Could not connect to MoonVault real-time service.",
+          variant: "destructive",
+        });
+      }
+    },
+    reconnectInterval: 3000, // 3 seconds between reconnect attempts
+    reconnectAttempts: connectionRetries < maxRetries ? 3 : 0, // Reduce attempts if we keep failing
+    autoConnect: true,
   });
   
   // Process incoming WebSocket messages
@@ -80,6 +108,11 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
           
         case 'pong':
           // Connection is alive, no visible notification needed
+          break;
+        
+        case 'connected':
+          // Server sent a connected message, no need to show another toast
+          console.log('Connected to WebSocket server:', lastMessage.message);
           break;
           
         default:

@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { insertNftSchema, insertTransactionSchema, insertUserSchema } from "@shared/schema";
 import { z } from "zod";
 import { upload, handleIPFSUpload, handleMetadataUpload } from "./ipfs";
-import { WebSocketServer } from 'ws';
+import { WebSocketServer, WebSocket } from 'ws';
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // All routes should be prefixed with /api
@@ -195,12 +195,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   const httpServer = createServer(app);
   
-  // WebSocket server for real-time updates
+  // WebSocket server for real-time updates with connection tracking
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  
+  // Track active connections and their last activity
+  const activeConnections = new Map<WebSocket, { 
+    lastActivity: number,
+    isAlive: boolean,
+    connectionId: string
+  }>();
+  
+  // Interval for checking connection health
+  const pingInterval = setInterval(() => {
+    let activeCount = 0;
+    let inactiveCount = 0;
+    
+    wss.clients.forEach((ws) => {
+      const connection = activeConnections.get(ws);
+      
+      if (!connection) {
+        // No connection data, terminate
+        try {
+          ws.terminate();
+        } catch (e) {
+          // Ignore errors during termination
+        }
+        return;
+      }
+      
+      // Check if the connection has been inactive for more than 60 seconds
+      const now = Date.now();
+      const inactiveTime = now - connection.lastActivity;
+      
+      if (!connection.isAlive) {
+        // Connection failed to respond to ping, terminate it
+        try {
+          ws.terminate();
+          activeConnections.delete(ws);
+          inactiveCount++;
+        } catch (e) {
+          // Ignore errors during termination
+        }
+      } else if (inactiveTime > 60000) {
+        // Send a ping to check if connection is still alive
+        connection.isAlive = false;
+        try {
+          ws.send(JSON.stringify({ type: 'ping', timestamp: new Date().toISOString() }));
+        } catch (e) {
+          // Connection is likely dead, terminate it
+          try {
+            ws.terminate();
+            activeConnections.delete(ws);
+            inactiveCount++;
+          } catch (err) {
+            // Ignore errors during termination
+          }
+        }
+      } else {
+        activeCount++;
+      }
+    });
+    
+    // Log connection stats if there's significant activity
+    if (activeCount > 0 || inactiveCount > 0) {
+      console.log(`WebSocket stats: ${activeCount} active, ${inactiveCount} terminated`);
+    }
+  }, 30000); // Check every 30 seconds
+  
+  // Clean up the interval when the server shuts down
+  httpServer.on('close', () => {
+    clearInterval(pingInterval);
+  });
   
   // Set up WebSocket connection handler
   wss.on('connection', (ws) => {
-    console.log('Client connected to WebSocket');
+    // Generate a unique ID for this connection
+    const connectionId = `conn_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    console.log(`Client connected to WebSocket (${connectionId})`);
+    
+    // Initialize connection data
+    activeConnections.set(ws, {
+      lastActivity: Date.now(),
+      isAlive: true,
+      connectionId
+    });
     
     // Send a welcome message
     ws.send(JSON.stringify({
@@ -211,12 +289,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     // Handle messages from clients
     ws.on('message', (message: string) => {
       try {
+        // Update last activity time
+        const connection = activeConnections.get(ws);
+        if (connection) {
+          connection.lastActivity = Date.now();
+          connection.isAlive = true;
+        }
+        
         const data = JSON.parse(message);
-        console.log('Received message:', data);
         
         // Handle different message types
         if (data.type === 'ping') {
-          ws.send(JSON.stringify({ type: 'pong', timestamp: new Date().toISOString() }));
+          ws.send(JSON.stringify({ 
+            type: 'pong', 
+            timestamp: new Date().toISOString(),
+            connectionId
+          }));
+        } else if (data.type === 'pong') {
+          // Client responded to our ping, mark as alive
+          const conn = activeConnections.get(ws);
+          if (conn) {
+            conn.isAlive = true;
+          }
         }
       } catch (error) {
         console.error('Error processing WebSocket message:', error);
@@ -225,18 +319,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     
     // Handle connection close
     ws.on('close', () => {
-      console.log('Client disconnected from WebSocket');
+      const connection = activeConnections.get(ws);
+      console.log(`Client disconnected from WebSocket (${connection?.connectionId || 'unknown'})`);
+      activeConnections.delete(ws);
+    });
+    
+    // Handle connection errors
+    ws.on('error', (error) => {
+      console.error('WebSocket error:', error);
+      // Remove the connection from active connections
+      activeConnections.delete(ws);
     });
   });
   
   // Broadcast function to send messages to all connected clients
   // This can be used to notify clients of new NFTs, transactions, etc.
   (global as any).broadcastToClients = (data: any) => {
+    let sentCount = 0;
+    
     wss.clients.forEach((client) => {
       if (client.readyState === WebSocket.OPEN) {
-        client.send(JSON.stringify(data));
+        try {
+          client.send(JSON.stringify(data));
+          sentCount++;
+        } catch (error) {
+          console.error('Error sending broadcast message:', error);
+          // If we can't send, the connection is probably dead
+          try {
+            client.terminate();
+            activeConnections.delete(client);
+          } catch (e) {
+            // Ignore errors during termination
+          }
+        }
       }
     });
+    
+    // Log the number of clients that received the broadcast
+    if (sentCount > 0) {
+      console.log(`Broadcast sent to ${sentCount} clients: ${data.type}`);
+    }
   };
   
   return httpServer;
