@@ -26,7 +26,7 @@ interface WebSocketProviderProps {
 }
 
 export function WebSocketProvider({ children }: WebSocketProviderProps) {
-  const { toast } = useToast();
+  const toast = useToast();
   const [notifications, setNotifications] = useState<Array<{ id: string; title: string; message: string }>>([]);
   const [connectionRetries, setConnectionRetries] = useState(0);
   const maxRetries = 5;
@@ -36,7 +36,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     onOpen: () => {
       // Only show connection message on first connect or after connection issues
       if (connectionRetries > 0) {
-        toast({
+        toast.toast({
           title: "Connected to MoonVault",
           description: "You will receive real-time updates for your NFTs.",
           variant: "default",
@@ -51,7 +51,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
         const newCount = prev + 1;
         // Only notify on first few disconnects to avoid spamming
         if (newCount === maxRetries) {
-          toast({
+          toast.toast({
             title: "Connection Issues",
             description: "Having trouble maintaining connection to the server.",
             variant: "destructive",
@@ -63,7 +63,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     onError: () => {
       // Only show error on first few attempts
       if (connectionRetries < 2) {
-        toast({
+        toast.toast({
           title: "Connection Error",
           description: "Could not connect to MoonVault real-time service.",
           variant: "destructive",
@@ -83,7 +83,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
       // Handle different message types
       switch (type) {
         case 'nft_minted':
-          toast({
+          toast.toast({
             title: "New NFT Minted!",
             description: `${lastMessage.user} minted a new NFT: ${lastMessage.nftName}`,
             variant: "default",
@@ -91,7 +91,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
           break;
           
         case 'transaction_completed':
-          toast({
+          toast.toast({
             title: "Transaction Completed",
             description: lastMessage.message,
             variant: "default",
@@ -99,7 +99,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
           break;
           
         case 'notification':
-          toast({
+          toast.toast({
             title: lastMessage.title || "Notification",
             description: lastMessage.message,
             variant: lastMessage.variant || "default",
