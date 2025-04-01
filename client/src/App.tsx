@@ -10,6 +10,7 @@ import { useState, useEffect } from "react";
 import { WalletProvider } from "@/lib/wallet";
 import Sidebar from "@/components/sidebar";
 import MobileNav from "@/components/mobile-nav";
+import { WebSocketProvider } from "@/components/websocket-provider";
 
 function Router() {
   const [location] = useLocation();
@@ -37,8 +38,10 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <WalletProvider>
-        <Router />
-        <Toaster />
+        <WebSocketProvider>
+          <Router />
+          <Toaster />
+        </WebSocketProvider>
       </WalletProvider>
     </QueryClientProvider>
   );

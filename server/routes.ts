@@ -3,6 +3,8 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertNftSchema, insertTransactionSchema, insertUserSchema } from "@shared/schema";
 import { z } from "zod";
+import { upload, handleIPFSUpload, handleMetadataUpload } from "./ipfs";
+import { WebSocketServer } from 'ws';
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // All routes should be prefixed with /api
@@ -171,6 +173,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // IPFS upload endpoint
+  app.post("/api/ipfs/upload", upload.single('file'), handleIPFSUpload);
+  
+  // IPFS metadata upload endpoint
+  app.post("/api/ipfs/metadata", handleMetadataUpload);
+  
+  // Create NFT
+  app.post("/api/nft", async (req, res) => {
+    try {
+      const nft = insertNftSchema.parse(req.body);
+      const result = await storage.createNft(nft);
+      return res.json(result);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid NFT data", errors: error.errors });
+      }
+      return res.status(500).json({ message: "Server error" });
+    }
+  });
+
   const httpServer = createServer(app);
+  
+  // WebSocket server for real-time updates
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  
+  // Set up WebSocket connection handler
+  wss.on('connection', (ws) => {
+    console.log('Client connected to WebSocket');
+    
+    // Send a welcome message
+    ws.send(JSON.stringify({
+      type: 'connected',
+      message: 'Connected to MoonVault NFT WebSocket Server'
+    }));
+    
+    // Handle messages from clients
+    ws.on('message', (message: string) => {
+      try {
+        const data = JSON.parse(message);
+        console.log('Received message:', data);
+        
+        // Handle different message types
+        if (data.type === 'ping') {
+          ws.send(JSON.stringify({ type: 'pong', timestamp: new Date().toISOString() }));
+        }
+      } catch (error) {
+        console.error('Error processing WebSocket message:', error);
+      }
+    });
+    
+    // Handle connection close
+    ws.on('close', () => {
+      console.log('Client disconnected from WebSocket');
+    });
+  });
+  
+  // Broadcast function to send messages to all connected clients
+  // This can be used to notify clients of new NFTs, transactions, etc.
+  (global as any).broadcastToClients = (data: any) => {
+    wss.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(JSON.stringify(data));
+      }
+    });
+  };
+  
   return httpServer;
 }

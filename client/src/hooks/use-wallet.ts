@@ -101,10 +101,20 @@ export function useWallet() {
   };
 
   return {
+    // Expose the original properties
     wallet: walletState,
     connectWallet: connectWalletHandler,
     disconnectWallet: disconnectWalletHandler,
     isConnecting: connectMutation.isPending,
     isDisconnecting: disconnectMutation.isPending,
+    
+    // Expose direct properties for easier access
+    address: walletState.address,
+    shortenedAddress: walletState.shortenedAddress,
+    balance: walletState.balance,
+    balanceUsd: walletState.balanceUsd,
+    isConnected: walletState.isConnected,
+    status: walletState.isConnected ? "connected" : "disconnected",
+    network: wallet?.network || "ethereum",
   };
 }

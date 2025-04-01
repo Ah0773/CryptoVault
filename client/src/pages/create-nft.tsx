@@ -1,502 +1,732 @@
-import { useState, useEffect, useRef } from "react";
-import { useWallet } from "@/lib/wallet";
-import { useToast } from "@/hooks/use-toast";
-import { Wallet, Upload, FileImage, PlusCircle, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ethers } from "ethers";
+import React, { useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { z } from 'zod';
+import { useLocation } from 'wouter';
+import { Loader2, Upload, ImagePlus, CheckCircle, AlertCircle } from 'lucide-react';
 
-// Simple ABI for a basic ERC721 NFT contract
-const ERC721_ABI = [
-  "function mint(address to, string memory tokenURI) public returns (uint256)",
-  "function name() view returns (string)",
-  "function symbol() view returns (string)",
-  "function tokenURI(uint256 tokenId) view returns (string)",
-  "function balanceOf(address owner) view returns (uint256)",
-  "function ownerOf(uint256 tokenId) view returns (address)",
-  "function transferFrom(address from, address to, uint256 tokenId)",
-  "event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)",
-];
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { useToast } from '@/hooks/use-toast';
+import { uploadFileToIPFS, uploadMetadataToIPFS, getIPFSGatewayUrl } from '@/lib/ipfs-service';
+import { mintNFT } from '@/lib/contract-service';
+import { useWallet } from '@/hooks/use-wallet';
+import { NetworkName } from '@/lib/chain-config';
+import { queryClient } from '@/lib/queryClient';
+import { AspectRatio } from '@/components/ui/aspect-ratio';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { useWebSocketContext } from '@/components/websocket-provider';
 
-export default function CreateNFT() {
+// Define schema for NFT creation form
+const formSchema = z.object({
+  name: z.string().min(3, { message: 'Name must be at least 3 characters' }).max(50),
+  description: z.string().min(10, { message: 'Description must be at least 10 characters' }).max(500),
+  collectionId: z.string().min(1, { message: 'Please select a collection' }),
+  attributes: z.array(
+    z.object({
+      trait_type: z.string().min(1, { message: 'Trait name is required' }),
+      value: z.string().min(1, { message: 'Trait value is required' }),
+    })
+  ).optional(),
+  network: z.enum(['ethereum', 'polygon', 'bsc']),
+  royaltyPercentage: z.number().min(0).max(15).default(0),
+  isForSale: z.boolean().default(false),
+  price: z.string().optional(),
+  currencySymbol: z.string().optional(),
+});
+
+type FormValues = z.infer<typeof formSchema>;
+
+export default function CreateNFTPage() {
+  const [location, navigate] = useLocation();
+  const { address, isConnected } = useWallet();
   const { toast } = useToast();
-  const { 
-    walletAddress, 
-    status, 
-    network, 
-    networkDisplayName,
-    hasEnsName,
-    formatAddressOrEns
-  } = useWallet();
+  const isMobile = useIsMobile();
+  const { sendMessage } = useWebSocketContext();
   
-  // Form state
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [contractAddress, setContractAddress] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [mintingMethod, setMintingMethod] = useState("new"); // "new" or "existing"
-  const [showConfirmation, setShowConfirmation] = useState(false);
-  const [mintedTokenId, setMintedTokenId] = useState<string | null>(null);
-  const [mintedTokenUrl, setMintedTokenUrl] = useState<string | null>(null);
+  // Loading state
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [currentStep, setCurrentStep] = useState<'upload' | 'details' | 'minting' | 'complete'>('upload');
+  const [uploadedCid, setUploadedCid] = useState<string | null>(null);
+  const [nftMetadataCid, setNftMetadataCid] = useState<string | null>(null);
+  const [mintingError, setMintingError] = useState<string | null>(null);
   
-  // File input reference
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  // Fetch available collections
+  const { data: collections, isLoading: collectionsLoading } = useQuery({
+    queryKey: ['/api/collections'],
+    staleTime: 60000, // 1 minute
+  });
   
-  // Clear form data
-  const resetForm = () => {
-    setName("");
-    setDescription("");
-    setImageFile(null);
-    setImagePreview(null);
-    setContractAddress("");
-    setError(null);
-  };
+  // Form definition
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      name: '',
+      description: '',
+      collectionId: '',
+      network: 'polygon',
+      royaltyPercentage: 0,
+      isForSale: false,
+      attributes: [],
+    },
+  });
   
-  // Handle file selection for NFT image
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // Handle file selection
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (!files || files.length === 0) return;
     
-    // Check file size (max 10MB)
-    if (file.size > 10 * 1024 * 1024) {
-      setError("File is too large. Maximum size is 10MB.");
+    const file = files[0];
+    // Check file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast({
+        title: 'File too large',
+        description: 'Maximum file size is 5MB',
+        variant: 'destructive',
+      });
       return;
     }
     
-    // Check file type (only images)
-    if (!file.type.startsWith("image/")) {
-      setError("Only image files are supported.");
+    // Check file type
+    const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    if (!validTypes.includes(file.type)) {
+      toast({
+        title: 'Invalid file type',
+        description: 'Please upload JPEG, PNG, GIF, or WebP images only',
+        variant: 'destructive',
+      });
       return;
     }
     
-    setImageFile(file);
-    setError(null);
+    setUploadedFile(file);
     
-    // Generate preview
+    // Create preview URL
     const reader = new FileReader();
-    reader.onload = (event) => {
-      setImagePreview(event.target?.result as string);
-    };
+    reader.onload = (e) => setPreviewUrl(e.target?.result as string);
     reader.readAsDataURL(file);
   };
   
-  // Handle click on the file upload area
-  const handleUploadClick = () => {
-    fileInputRef.current?.click();
-  };
-  
-  // Validate form before submission
-  const validateForm = (): boolean => {
-    if (!walletAddress || status !== "connected") {
-      setError("Please connect your wallet first");
-      return false;
+  // Handle file upload to IPFS
+  const handleUpload = async () => {
+    if (!uploadedFile) {
+      toast({
+        title: 'No file selected',
+        description: 'Please select an image to upload',
+        variant: 'destructive',
+      });
+      return;
     }
     
-    if (!name.trim()) {
-      setError("Please enter a name for your NFT");
-      return false;
-    }
-    
-    if (!imageFile) {
-      setError("Please upload an image for your NFT");
-      return false;
-    }
-    
-    if (mintingMethod === "existing" && !contractAddress) {
-      setError("Please enter an existing contract address");
-      return false;
-    }
-    
-    return true;
-  };
-  
-  // Handle the NFT creation process
-  const handleCreateNFT = async () => {
-    if (!validateForm()) return;
-    
-    setShowConfirmation(true);
-  };
-  
-  // Mock function for uploading to IPFS (in a real app, this would connect to IPFS)
-  const uploadToIPFS = async (file: File, metadata: any): Promise<{ imageUrl: string, metadataUrl: string }> => {
-    // This is a placeholder function. In a production app, you would:
-    // 1. Upload the image to IPFS
-    // 2. Create metadata JSON with the image IPFS URL
-    // 3. Upload the metadata JSON to IPFS
-    // 4. Return both URLs
-    
-    // For demo purposes, we'll simulate a successful upload after a delay
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    // Return fake IPFS URLs
-    const hash = Math.random().toString(36).substring(2, 15);
-    return {
-      imageUrl: `ipfs://Qm${hash}...`,
-      metadataUrl: `ipfs://Qm${hash}Meta...`
-    };
-  };
-  
-  // Handle the actual minting process after confirmation
-  const handleMintNFT = async () => {
     try {
-      setIsLoading(true);
-      setError(null);
+      setIsUploading(true);
+      setUploadProgress(20);
       
-      if (!imageFile || !walletAddress) return;
+      // Upload image to IPFS
+      const cid = await uploadFileToIPFS(uploadedFile);
       
-      // Step 1: Prepare metadata and upload to IPFS
-      const metadata = {
-        name,
-        description,
-        image: '', // Will be populated with IPFS URL
-        attributes: []
-      };
+      setUploadProgress(100);
+      setUploadedCid(cid);
+      setCurrentStep('details');
       
       toast({
-        title: "Preparing NFT",
-        description: "Uploading image and metadata to IPFS..."
+        title: 'Upload successful',
+        description: 'Your image has been uploaded to IPFS',
+        variant: 'default',
       });
-      
-      // Upload to IPFS (mock function for now)
-      const { imageUrl, metadataUrl } = await uploadToIPFS(imageFile, metadata);
-      
-      // Update metadata with image URL
-      metadata.image = imageUrl;
-      
-      // Demo response - in reality, this would be the result of the mint transaction
-      const fakeTxHash = "0x" + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-      const fakeTokenId = Math.floor(Math.random() * 10000).toString();
-      
-      // For demo: simulate contract interaction
+    } catch (error) {
+      console.error('Upload error:', error);
       toast({
-        title: "Minting NFT",
-        description: "Please approve the transaction in your wallet..."
-      });
-      
-      // Simulate transaction confirmation
-      await new Promise(resolve => setTimeout(resolve, 3000));
-      
-      setMintedTokenId(fakeTokenId);
-      setMintedTokenUrl(metadataUrl);
-      
-      toast({
-        title: "Success!",
-        description: `Your NFT has been minted with token ID: ${fakeTokenId}`
-      });
-      
-      resetForm();
-    } catch (err: any) {
-      console.error("Error minting NFT:", err);
-      setError(err.message || "Failed to mint NFT. Please try again.");
-      
-      toast({
-        title: "Minting Failed",
-        description: err.message || "Failed to mint NFT. Please try again.",
-        variant: "destructive"
+        title: 'Upload failed',
+        description: 'Failed to upload image. Please try again.',
+        variant: 'destructive',
       });
     } finally {
-      setIsLoading(false);
-      setShowConfirmation(false);
+      setIsUploading(false);
     }
   };
   
-  // Not connected state
-  if (status !== "connected") {
+  // Create NFT using TanStack Query mutation
+  const createNftMutation = useMutation({
+    mutationFn: async (values: FormValues & { imageUrl: string, tokenId: string, ownerId: number }) => {
+      return await fetch('/api/nft', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(values),
+      }).then(res => {
+        if (!res.ok) throw new Error('Failed to create NFT record');
+        return res.json();
+      });
+    },
+    onSuccess: (data) => {
+      // Invalidate relevant queries
+      queryClient.invalidateQueries({ queryKey: ['/api/nfts'] });
+      
+      // Update UI
+      setCurrentStep('complete');
+      
+      // Notify via WebSocket
+      sendMessage({
+        type: 'nft_minted',
+        nftId: data.id,
+        nftName: data.name,
+        user: address ? `${address.substring(0, 6)}...${address.substring(address.length - 4)}` : 'A user',
+        timestamp: new Date().toISOString(),
+      });
+      
+      toast({
+        title: 'NFT Created!',
+        description: 'Your NFT has been minted and added to your collection',
+        variant: 'default',
+      });
+    },
+    onError: (error) => {
+      console.error('Error creating NFT record:', error);
+      toast({
+        title: 'Error saving NFT',
+        description: 'Your NFT was minted but we couldn\'t save the record. Please try again.',
+        variant: 'destructive',
+      });
+    },
+  });
+  
+  // Handle form submission to mint NFT
+  const onSubmit = async (values: FormValues) => {
+    if (!uploadedCid) {
+      toast({
+        title: 'Missing image',
+        description: 'Please upload an image first',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
+    if (!isConnected || !address) {
+      toast({
+        title: 'Wallet not connected',
+        description: 'Please connect your wallet to mint NFTs',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
+    try {
+      setCurrentStep('minting');
+      setMintingError(null);
+      
+      // Prepare metadata
+      const metadata = {
+        name: values.name,
+        description: values.description,
+        image: uploadedCid,
+        attributes: values.attributes || [],
+      };
+      
+      // Step 1: Upload metadata to IPFS
+      setUploadProgress(30);
+      const metadataCid = await uploadMetadataToIPFS(metadata);
+      setNftMetadataCid(metadataCid);
+      setUploadProgress(60);
+      
+      // Step 2: Mint NFT on the blockchain
+      // Note: In a production app, we would:
+      // 1. Get signer from ethers/web3 provider
+      // 2. Call the mintNFT function with the signer
+      // For this demo, we'll simulate the minting process
+      
+      // Simulate blockchain delay
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      setUploadProgress(90);
+      
+      // TODO: Actual blockchain minting code would go here
+      // const signer = await getSigner();
+      // const tx = await mintNFT(address, metadataCid, values.network as NetworkName, signer);
+      
+      // Step 3: Create NFT record in our database
+      const tokenId = `token-${Date.now()}`; // In a real app, this would come from the blockchain
+      
+      // Get user ID from wallet address
+      const userResponse = await fetch(`/api/user/${address}`);
+      if (!userResponse.ok) {
+        throw new Error('Failed to get user information');
+      }
+      const userData = await userResponse.json();
+      
+      // Create NFT record
+      createNftMutation.mutate({
+        ...values,
+        imageUrl: getIPFSGatewayUrl(uploadedCid),
+        tokenId,
+        ownerId: userData.id,
+        collectionId: parseInt(values.collectionId),
+        currencySymbol: values.isForSale ? (values.currencySymbol || 'ETH') : null,
+        price: values.isForSale ? values.price : null,
+      });
+      
+      setUploadProgress(100);
+    } catch (error) {
+      console.error('Minting error:', error);
+      setMintingError((error as Error).message || 'Failed to mint NFT');
+      toast({
+        title: 'Minting failed',
+        description: 'There was an error minting your NFT. Please try again.',
+        variant: 'destructive',
+      });
+      setCurrentStep('details');
+    }
+  };
+
+  // Reset the form and start over
+  const handleReset = () => {
+    setUploadedFile(null);
+    setPreviewUrl(null);
+    setUploadedCid(null);
+    setNftMetadataCid(null);
+    setCurrentStep('upload');
+    setMintingError(null);
+    form.reset();
+  };
+  
+  // Navigate to gallery
+  const viewGallery = () => {
+    navigate('/nft-gallery');
+  };
+  
+  // Enable price fields when isForSale is checked
+  const watchIsForSale = form.watch("isForSale");
+  
+  // Render the upload step
+  if (currentStep === 'upload') {
     return (
-      <div className="container mx-auto py-8">
-        <Card className="max-w-md mx-auto">
+      <div className="container max-w-4xl mx-auto py-6 px-4">
+        <h1 className="text-3xl font-bold mb-6 bg-gradient-to-r from-purple-500 to-pink-500 text-transparent bg-clip-text">Create New NFT</h1>
+        
+        <Card>
           <CardHeader>
-            <CardTitle>Create NFT</CardTitle>
-            <CardDescription>
-              Connect your wallet to create and mint NFTs
-            </CardDescription>
+            <CardTitle>Upload Your Creation</CardTitle>
+            <CardDescription>Start by uploading the image you want to mint as an NFT</CardDescription>
           </CardHeader>
-          <CardContent className="flex justify-center py-6">
-            <div className="text-center">
-              <Wallet className="mx-auto h-12 w-12 text-gray-400 mb-4" />
-              <p className="text-sm text-gray-500 mb-4">
-                You need to connect a wallet to mint NFTs
-              </p>
-              <Button className="bg-primary text-white">
-                Connect Wallet
-              </Button>
+          <CardContent>
+            <div className="grid gap-6">
+              {previewUrl ? (
+                <div className="relative rounded-lg overflow-hidden border border-border">
+                  <AspectRatio ratio={1}>
+                    <img 
+                      src={previewUrl} 
+                      alt="Preview" 
+                      className="w-full h-full object-cover"
+                    />
+                  </AspectRatio>
+                  <button 
+                    onClick={() => {
+                      setUploadedFile(null);
+                      setPreviewUrl(null);
+                    }}
+                    className="absolute bottom-2 right-2 bg-background/80 p-2 rounded-full"
+                  >
+                    <AlertCircle className="h-5 w-5 text-destructive" />
+                  </button>
+                </div>
+              ) : (
+                <div 
+                  className="border-2 border-dashed border-muted-foreground/50 rounded-lg flex flex-col items-center justify-center p-12 text-center cursor-pointer hover:bg-muted/50 transition"
+                  onClick={() => document.getElementById('file-upload')?.click()}
+                >
+                  <ImagePlus className="h-12 w-12 text-muted-foreground mb-4" />
+                  <p className="text-lg font-medium">Click to select an image</p>
+                  <p className="text-sm text-muted-foreground mt-1">JPG, PNG, GIF, or WebP up to 5MB</p>
+                </div>
+              )}
+              
+              <input 
+                type="file" 
+                id="file-upload" 
+                accept="image/jpeg,image/png,image/gif,image/webp" 
+                className="hidden" 
+                onChange={handleFileChange}
+              />
             </div>
+          </CardContent>
+          <CardFooter className="flex justify-between">
+            <Button variant="outline" onClick={() => navigate('/')}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleUpload} 
+              disabled={!uploadedFile || isUploading}
+            >
+              {isUploading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Uploading ({uploadProgress}%)
+                </>
+              ) : (
+                <>
+                  <Upload className="mr-2 h-4 w-4" />
+                  Upload to IPFS
+                </>
+              )}
+            </Button>
+          </CardFooter>
+        </Card>
+      </div>
+    );
+  }
+  
+  // Render the details step
+  if (currentStep === 'details') {
+    return (
+      <div className="container max-w-4xl mx-auto py-6 px-4">
+        <h1 className="text-3xl font-bold mb-6 bg-gradient-to-r from-purple-500 to-pink-500 text-transparent bg-clip-text">NFT Details</h1>
+        
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="md:col-span-1">
+            <Card>
+              <CardHeader>
+                <CardTitle>Preview</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {previewUrl && (
+                  <div className="rounded-lg overflow-hidden border border-border">
+                    <AspectRatio ratio={1}>
+                      <img 
+                        src={previewUrl} 
+                        alt="NFT Preview" 
+                        className="w-full h-full object-cover"
+                      />
+                    </AspectRatio>
+                  </div>
+                )}
+                <div className="mt-4 text-sm text-muted-foreground">
+                  <p>Image CID: {uploadedCid ? `${uploadedCid.substring(0, 10)}...` : 'None'}</p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+          
+          <div className="md:col-span-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>NFT Information</CardTitle>
+                <CardDescription>Provide details about your NFT</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                    <FormField
+                      control={form.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="My Awesome NFT" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="description"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Description</FormLabel>
+                          <FormControl>
+                            <Textarea 
+                              placeholder="Describe your NFT..." 
+                              {...field} 
+                              rows={4}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="collectionId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Collection</FormLabel>
+                          <Select 
+                            onValueChange={field.onChange} 
+                            value={field.value}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select a collection" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {collectionsLoading ? (
+                                <div className="flex items-center justify-center p-4">
+                                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                  Loading...
+                                </div>
+                              ) : (
+                                collections?.map((collection: any) => (
+                                  <SelectItem key={collection.id} value={collection.id.toString()}>
+                                    {collection.name}
+                                  </SelectItem>
+                                ))
+                              )}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="network"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Blockchain Network</FormLabel>
+                          <Select 
+                            onValueChange={field.onChange} 
+                            value={field.value}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select a network" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="ethereum">Ethereum</SelectItem>
+                              <SelectItem value="polygon">Polygon</SelectItem>
+                              <SelectItem value="bsc">Binance Smart Chain</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormDescription>
+                            Choose the blockchain where your NFT will be minted
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="royaltyPercentage"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Royalty Percentage</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="number" 
+                              min="0" 
+                              max="15" 
+                              {...field}
+                              onChange={(e) => field.onChange(parseFloat(e.target.value))}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            Percentage of secondary sales you'll receive (0-15%)
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={form.control}
+                      name="isForSale"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                          <div className="space-y-0.5">
+                            <FormLabel className="text-base">List for sale</FormLabel>
+                            <FormDescription>
+                              Make this NFT available for purchase immediately
+                            </FormDescription>
+                          </div>
+                          <FormControl>
+                            <Switch
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    
+                    {watchIsForSale && (
+                      <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="price"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Price</FormLabel>
+                              <FormControl>
+                                <Input placeholder="1.5" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        
+                        <FormField
+                          control={form.control}
+                          name="currencySymbol"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Currency</FormLabel>
+                              <Select 
+                                onValueChange={field.onChange} 
+                                defaultValue="ETH"
+                              >
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="Select currency" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  <SelectItem value="ETH">ETH</SelectItem>
+                                  <SelectItem value="MATIC">MATIC</SelectItem>
+                                  <SelectItem value="BNB">BNB</SelectItem>
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    )}
+                    
+                    <div className="flex justify-between">
+                      <Button type="button" variant="outline" onClick={() => setCurrentStep('upload')}>
+                        Back
+                      </Button>
+                      <Button type="submit">
+                        Mint NFT
+                      </Button>
+                    </div>
+                  </form>
+                </Form>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  
+  // Render the minting step (loading)
+  if (currentStep === 'minting') {
+    return (
+      <div className="container max-w-md mx-auto py-6 px-4">
+        <Card className="text-center">
+          <CardHeader>
+            <CardTitle>Minting Your NFT</CardTitle>
+            <CardDescription>Please wait while we mint your NFT</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="flex justify-center">
+              <div className="relative h-40 w-40">
+                {previewUrl && (
+                  <img 
+                    src={previewUrl} 
+                    alt="NFT Preview" 
+                    className="w-full h-full object-cover rounded-lg"
+                  />
+                )}
+                <div className="absolute inset-0 flex items-center justify-center bg-background/80 rounded-lg">
+                  <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                </div>
+              </div>
+            </div>
+            
+            <div className="space-y-2">
+              <div className="w-full bg-secondary rounded-full h-2.5">
+                <div 
+                  className="bg-primary h-2.5 rounded-full" 
+                  style={{ width: `${uploadProgress}%` }}
+                ></div>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {uploadProgress < 50 && "Uploading metadata..."}
+                {uploadProgress >= 50 && uploadProgress < 90 && "Minting NFT on blockchain..."}
+                {uploadProgress >= 90 && "Finalizing..."}
+              </p>
+            </div>
+            
+            {mintingError && (
+              <div className="text-destructive border border-destructive rounded-md p-3 text-sm">
+                {mintingError}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
     );
   }
   
-  return (
-    <div className="container mx-auto py-8 px-4">
-      <h1 className="text-3xl font-bold mb-6">Create NFT</h1>
-      <div className="grid md:grid-cols-2 gap-8">
-        <div>
-          <Card className="mb-6">
-            <CardHeader>
-              <CardTitle>Mint Method</CardTitle>
-              <CardDescription>
-                Choose how you want to mint your NFT
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Tabs defaultValue="new" onValueChange={setMintingMethod}>
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="new">Create New NFT</TabsTrigger>
-                  <TabsTrigger value="existing">Use Existing Contract</TabsTrigger>
-                </TabsList>
-                <TabsContent value="new" className="pt-4">
-                  <p className="text-sm text-gray-500 mb-2">
-                    Create a brand new NFT with a automatically generated smart contract.
-                  </p>
-                </TabsContent>
-                <TabsContent value="existing" className="pt-4">
-                  <p className="text-sm text-gray-500 mb-2">
-                    Mint an NFT to an existing contract that you own or have mint permissions for.
-                  </p>
-                  
-                  <div className="mt-4">
-                    <Label htmlFor="contractAddress">Contract Address</Label>
-                    <Input
-                      id="contractAddress"
-                      placeholder="0x..."
-                      value={contractAddress}
-                      onChange={(e) => setContractAddress(e.target.value)}
-                      className="mt-1"
-                    />
-                    <p className="text-xs text-gray-500 mt-1">
-                      Enter the address of your existing ERC-721 compatible NFT contract.
-                    </p>
-                  </div>
-                </TabsContent>
-              </Tabs>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardHeader>
-              <CardTitle>NFT Details</CardTitle>
-              <CardDescription>
-                Information about your new NFT
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label htmlFor="name">Name</Label>
-                <Input
-                  id="name"
-                  placeholder="My Awesome NFT"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </div>
-              
-              <div>
-                <Label htmlFor="description">Description</Label>
-                <Textarea
-                  id="description"
-                  placeholder="Describe your NFT..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="min-h-[100px]"
-                />
-              </div>
-              
-              <div>
-                <Label>Network</Label>
-                <Select disabled defaultValue={network}>
-                  <SelectTrigger>
-                    <SelectValue>{networkDisplayName}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={network}>{networkDisplayName}</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-gray-500 mt-1">
-                  Switch networks in the wallet connector to mint on a different blockchain.
-                </p>
-              </div>
-              
-              {error && (
-                <Alert variant="destructive">
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
-            </CardContent>
-            <CardFooter>
-              <Button 
-                className="w-full bg-primary text-white"
-                disabled={isLoading}
-                onClick={handleCreateNFT}
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Processing...
-                  </>
-                ) : (
-                  "Create NFT"
-                )}
-              </Button>
-            </CardFooter>
-          </Card>
-        </div>
-        
-        <div>
-          <Card>
-            <CardHeader>
-              <CardTitle>NFT Preview</CardTitle>
-              <CardDescription>
-                Upload an image for your NFT
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {/* Image Upload Area */}
-              <div 
-                className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
-                  imagePreview ? "border-gray-200" : "border-gray-300 hover:border-gray-400"
-                }`}
-                onClick={handleUploadClick}
-              >
-                {imagePreview ? (
-                  <div className="relative">
-                    <img 
-                      src={imagePreview} 
-                      alt="NFT Preview" 
-                      className="max-h-[300px] mx-auto rounded-lg"
-                    />
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="absolute top-2 right-2 bg-white bg-opacity-75"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setImageFile(null);
-                        setImagePreview(null);
-                      }}
-                    >
-                      Change
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="py-8">
-                    <FileImage className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-                    <p className="text-sm font-medium mb-1">Upload NFT Image</p>
-                    <p className="text-xs text-gray-500 mb-4">
-                      PNG, JPG, GIF, WEBP. Max 10MB.
-                    </p>
-                    <Button variant="outline" size="sm" className="mx-auto">
-                      <Upload className="h-4 w-4 mr-2" />
-                      Choose File
-                    </Button>
-                  </div>
-                )}
-                
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  className="hidden"
-                  accept="image/*"
-                  onChange={handleFileChange}
-                />
-              </div>
-              
-              {/* NFT Preview Card */}
-              {imagePreview && (
-                <div className="mt-6 p-4 border rounded-lg">
-                  <div className="text-sm font-medium mb-2">NFT Preview</div>
-                  
-                  <div className="flex items-center gap-2 mb-2">
-                    <div className="font-semibold text-sm">{name || "Untitled NFT"}</div>
-                  </div>
-                  
-                  {description && (
-                    <p className="text-xs text-gray-600 mb-2 line-clamp-3">{description}</p>
-                  )}
-                  
-                  <div className="flex items-center justify-between text-xs text-gray-500 mt-2">
-                    <div>Network: {networkDisplayName}</div>
-                    <div>Creator: {walletAddress.substring(0, 6)}...{walletAddress.substring(walletAddress.length - 4)}</div>
-                  </div>
+  // Render the complete step
+  if (currentStep === 'complete') {
+    return (
+      <div className="container max-w-md mx-auto py-6 px-4">
+        <Card className="text-center">
+          <CardHeader>
+            <div className="flex justify-center mb-2">
+              <CheckCircle className="h-12 w-12 text-green-500" />
+            </div>
+            <CardTitle>Success!</CardTitle>
+            <CardDescription>Your NFT has been minted</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            {previewUrl && (
+              <div className="flex justify-center">
+                <div className="relative h-40 w-40">
+                  <img 
+                    src={previewUrl} 
+                    alt="NFT" 
+                    className="w-full h-full object-cover rounded-lg border-4 border-primary"
+                  />
                 </div>
+              </div>
+            )}
+            
+            <div className="space-y-2 text-sm">
+              <p><span className="font-semibold">Name:</span> {form.getValues('name')}</p>
+              <p><span className="font-semibold">Collection:</span> {
+                collections?.find((c: any) => c.id.toString() === form.getValues('collectionId'))?.name || 'Unknown'
+              }</p>
+              <p><span className="font-semibold">Network:</span> {form.getValues('network')}</p>
+              {uploadedCid && (
+                <p><span className="font-semibold">Image CID:</span> {uploadedCid.substring(0, 10)}...</p>
               )}
-            </CardContent>
-          </Card>
-        </div>
+              {nftMetadataCid && (
+                <p><span className="font-semibold">Metadata CID:</span> {nftMetadataCid.substring(0, 10)}...</p>
+              )}
+            </div>
+          </CardContent>
+          <CardFooter className="flex justify-between">
+            <Button variant="outline" onClick={handleReset}>
+              Mint Another
+            </Button>
+            <Button onClick={viewGallery}>
+              View in Gallery
+            </Button>
+          </CardFooter>
+        </Card>
       </div>
-      
-      {/* Minting Confirmation Dialog */}
-      <AlertDialog open={showConfirmation} onOpenChange={setShowConfirmation}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirm NFT Creation</AlertDialogTitle>
-            <AlertDialogDescription>
-              You're about to mint an NFT on the {networkDisplayName} network. This will require a transaction fee.
-              <div className="mt-4 p-2 bg-gray-50 rounded-lg">
-                <div className="text-sm"><strong>Name:</strong> {name}</div>
-                <div className="text-sm"><strong>Network:</strong> {networkDisplayName}</div>
-                {mintingMethod === "existing" && (
-                  <div className="text-sm"><strong>Contract:</strong> {contractAddress}</div>
-                )}
-                <div className="text-sm mt-2">
-                  <strong>Note:</strong> This action cannot be undone after the transaction is confirmed.
-                </div>
-              </div>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isLoading}>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              disabled={isLoading}
-              onClick={(e) => {
-                e.preventDefault();
-                handleMintNFT();
-              }}
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Processing...
-                </>
-              ) : (
-                "Confirm & Mint"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
-  );
+    );
+  }
+  
+  // Fallback (shouldn't happen)
+  return null;
 }
