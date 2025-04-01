@@ -26,7 +26,7 @@ export default function Home() {
   
   // Fetch NFT data
   const { 
-    data: nfts = [], 
+    data: nfts = [] as NftWithCollection[], 
     isLoading: isLoadingNfts,
     error: nftsError
   } = useQuery({
@@ -36,7 +36,12 @@ export default function Home() {
   
   // Fetch user stats
   const { 
-    data: stats = {},
+    data: stats = {
+      totalNfts: 0,
+      collections: 0,
+      floorValue: "0",
+      lastTransaction: "Never"
+    },
     isLoading: isLoadingStats,
   } = useQuery({
     queryKey: userId ? [`/api/user/${userId}/stats`] : [''],
@@ -44,7 +49,7 @@ export default function Home() {
   });
   
   // Fetch collections for filter
-  const { data: collections = [] } = useQuery({
+  const { data: collections = [] as any[] } = useQuery({
     queryKey: ["/api/collections"],
     enabled: status === "connected"
   });
