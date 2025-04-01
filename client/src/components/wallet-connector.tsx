@@ -53,6 +53,7 @@ export default function WalletConnector() {
     connect, 
     connectMetaMask,
     connectPhantom,
+    connectWalletConnect,
     error,
     disconnect,
     lookupEnsName,
@@ -196,6 +197,18 @@ export default function WalletConnector() {
     });
   };
   
+  // Handle WalletConnect connection
+  const handleWalletConnectConnect = () => {
+    setShowWalletOptions(false);
+    connectWalletConnect().catch((err: Error) => {
+      toast({
+        title: "Connection Error",
+        description: err.message || "Failed to connect with WalletConnect",
+        variant: "destructive"
+      });
+    });
+  };
+  
   // Determine if we should show the connect button
   const showConnectButton = status === "disconnected" || status === "error";
   
@@ -277,6 +290,18 @@ export default function WalletConnector() {
                 <span className="flex items-center">
                   <Moon className="h-5 w-5 mr-2" />
                   Connect with Phantom
+                </span>
+                <ArrowRight className="h-5 w-5" />
+              </Button>
+              
+              <Button 
+                onClick={handleWalletConnectConnect}
+                variant="outline"
+                className="flex justify-between items-center h-14"
+              >
+                <span className="flex items-center">
+                  <Wifi className="h-5 w-5 mr-2" />
+                  Connect with WalletConnect
                 </span>
                 <ArrowRight className="h-5 w-5" />
               </Button>

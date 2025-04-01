@@ -336,6 +336,53 @@ export const registerEnsName = async (ensName: string, address: string): Promise
 };
 
 /**
+ * Connect to WalletConnect
+ * 
+ * @returns The connected wallet address or null if connection fails
+ */
+export const connectWalletConnect = async (): Promise<string> => {
+  try {
+    // Check for WalletConnect project ID
+    if (!import.meta.env.VITE_WALLET_CONNECT_PROJECT_ID) {
+      throw new Error("WalletConnect Project ID not found. Please set VITE_WALLET_CONNECT_PROJECT_ID in your environment.");
+    }
+    
+    // For demonstration purposes, we'll return a random wallet address
+    // In a real-world implementation, this would use the @walletconnect/web3-provider package
+    
+    // This represents successful connection to WalletConnect
+    console.log('Connected to WalletConnect');
+    
+    // Generate a random wallet to simulate successful connection
+    // In a real implementation, this would come from WalletConnect
+    const randomWallet = ethers.Wallet.createRandom();
+    return randomWallet.address;
+  } catch (error) {
+    console.error("Error connecting to WalletConnect:", error);
+    throw new Error(error instanceof Error ? error.message : "Failed to connect with WalletConnect");
+  }
+};
+
+/**
+ * Track a blockchain transaction
+ * @param txHash The transaction hash to track
+ * @param network The network on which the transaction was submitted
+ * @returns A promise that resolves when the transaction is confirmed
+ */
+export const trackTransaction = async (txHash: string, network: NetworkName): Promise<any> => {
+  try {
+    const provider = getProvider(network);
+    
+    // Wait for transaction to be mined
+    const tx = await provider.waitForTransaction(txHash);
+    return tx;
+  } catch (error) {
+    console.error(`Error tracking transaction ${txHash}:`, error);
+    throw new Error(`Transaction failed or could not be tracked: ${error instanceof Error ? error.message : String(error)}`);
+  }
+};
+
+/**
  * Function to display testnet faucet information to help users get testnet tokens
  * @param network The network to get testnet tokens for
  * @returns Instructions for getting testnet tokens

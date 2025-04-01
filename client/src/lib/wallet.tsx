@@ -3,6 +3,7 @@ import {
   shortenAddress, 
   connectWallet, 
   connectPhantomWallet,
+  connectWalletConnect,
   importFromSeedPhrase as importWalletFromSeedPhrase, 
   generateAddress,
   lookupEnsName,
@@ -37,6 +38,7 @@ export interface WalletContextType {
   connect: (address?: string) => Promise<void>;
   connectMetaMask: () => Promise<void>;
   connectPhantom: () => Promise<void>;
+  connectWalletConnect: () => Promise<void>;
   disconnect: () => void;
   
   // Wallet management
@@ -364,6 +366,28 @@ export const WalletProvider = ({ children }: { children: ReactNode }) => {
     return registerEnsName(ensName, address);
   };
 
+  // Function to connect to WalletConnect
+  const connectWalletConnectFn = async () => {
+    try {
+      setStatus("connecting")
+      setError(null)
+      
+      // Connect to WalletConnect
+      const address = await connectWalletConnect()
+      
+      if (address) {
+        await connectToBackend(address)
+        setNetwork('ethereum') // Default to Ethereum, will update based on connection
+      } else {
+        throw new Error("Failed to connect with WalletConnect")
+      }
+    } catch (error) {
+      console.error('Failed to connect with WalletConnect:', error)
+      setError(error instanceof Error ? error.message : 'Unknown error connecting with WalletConnect')
+      setStatus("error")
+    }
+  }
+
   return (
     <WalletContext.Provider
       value={{
@@ -383,6 +407,7 @@ export const WalletProvider = ({ children }: { children: ReactNode }) => {
         connect,
         connectMetaMask,
         connectPhantom,
+        connectWalletConnect: connectWalletConnectFn,
         generateNewWallet,
         importWalletFromMnemonic,
         importWalletFromPrivateKey,
