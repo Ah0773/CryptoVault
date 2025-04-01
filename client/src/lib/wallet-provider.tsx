@@ -2,9 +2,10 @@ import { createWeb3Modal, defaultWagmiConfig } from '@web3modal/wagmi/react'
 import { WagmiConfig } from 'wagmi'
 import { mainnet } from 'viem/chains'
 import { ReactNode, useEffect, useState } from 'react'
+import { envConfig } from './env-config'
 
-// Get the project ID from environment variables
-const projectId = import.meta.env.VITE_WALLET_CONNECT_PROJECT_ID || ''
+// Get the project ID from environment configuration
+const projectId = envConfig.walletConnectProjectId
 
 if (!projectId) {
   console.warn('Missing VITE_WALLET_CONNECT_PROJECT_ID - WalletConnect functionality may be limited')

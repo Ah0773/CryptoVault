@@ -2,9 +2,10 @@
  * IPFS Service for uploading and storing NFT assets and metadata
  */
 import { Buffer } from 'buffer';
+import { envConfig } from './env-config';
 
-// Default IPFS Gateway for retrieving files
-const IPFS_GATEWAY = 'https://ipfs.io/ipfs/';
+// Get IPFS Gateway from environment configuration
+const IPFS_GATEWAY = envConfig.ipfsGateway;
 
 // API endpoint for uploading to IPFS
 // In production, we might use Pinata, Infura IPFS, or NFT.Storage

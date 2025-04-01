@@ -1,5 +1,6 @@
 import { ethers } from "ethers";
 import { getProvider, NetworkName } from "./chain-config";
+import { envConfig } from "./env-config";
 
 // ENS (Ethereum Name Service) resolution functions
 
@@ -342,8 +343,8 @@ export const registerEnsName = async (ensName: string, address: string): Promise
  */
 export const connectWalletConnect = async (): Promise<string> => {
   try {
-    // Check for WalletConnect project ID
-    if (!import.meta.env.VITE_WALLET_CONNECT_PROJECT_ID) {
+    // Check for WalletConnect project ID using environment config
+    if (!envConfig.walletConnectProjectId) {
       throw new Error("WalletConnect Project ID not found. Please set VITE_WALLET_CONNECT_PROJECT_ID in your environment.");
     }
     
