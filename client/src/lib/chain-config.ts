@@ -77,7 +77,10 @@ const providerCache: Record<NetworkName, any> = {} as Record<NetworkName, any>;
 // Mock provider for fallback when RPC connections fail
 const createMockProvider = () => {
   return {
-    getBalance: async () => ethers.parseEther("1.0"),
+    getBalance: async () => {
+      // Return a mock balance as a BigInt (1 ETH = 10^18 wei)
+      return BigInt("1000000000000000000");
+    },
     lookupAddress: async () => null,
     resolveName: async () => null,
     // Add other methods as needed with safe implementations

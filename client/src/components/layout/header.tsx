@@ -19,7 +19,7 @@ export default function Header() {
           </div>
           
           <div className="flex items-center space-x-4">
-            <div className="bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-full flex items-center shadow-sm">
+            <div className="bg-gray-100 dark:bg-gray-800 px-3 py-1.5 rounded-full flex items-center shadow-md transition-all duration-300 hover:shadow-lg dark:shadow-gray-900/30">
               <ThemeToggle />
             </div>
             <WalletConnector />

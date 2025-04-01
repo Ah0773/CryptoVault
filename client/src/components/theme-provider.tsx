@@ -11,47 +11,90 @@ type ThemeProviderProps = {
 type ThemeProviderState = {
   theme: Theme
   setTheme: (theme: Theme) => void
+  resolvedTheme: "dark" | "light"
+  isDark: boolean
 }
 
 const initialState: ThemeProviderState = {
-  theme: "system",
+  theme: "dark",
   setTheme: () => null,
+  resolvedTheme: "dark",
+  isDark: true
 }
 
 const ThemeProviderContext = createContext<ThemeProviderState>(initialState)
 
 export function ThemeProvider({
   children,
-  defaultTheme = "system",
+  defaultTheme = "dark", // Change default to dark mode
   storageKey = "moonvault-ui-theme",
   ...props
 }: ThemeProviderProps) {
   const [theme, setTheme] = useState<Theme>(
-    () => (localStorage.getItem(storageKey) as Theme) || defaultTheme
+    () => {
+      try {
+        return (localStorage.getItem(storageKey) as Theme) || defaultTheme
+      } catch (e) {
+        console.warn("Failed to access localStorage for theme preference:", e)
+        return defaultTheme
+      }
+    }
   )
+  
+  const [resolvedTheme, setResolvedTheme] = useState<"dark" | "light">("dark")
 
   useEffect(() => {
     const root = window.document.documentElement
     
+    // Remove both themes first
     root.classList.remove("light", "dark")
     
-    if (theme === "system") {
-      const systemTheme = window.matchMedia("(prefers-color-scheme: dark)")
-        .matches
-        ? "dark"
-        : "light"
+    try {
+      // Determine which theme to use
+      let effectiveTheme: "dark" | "light"
       
-      root.classList.add(systemTheme)
-      return
+      if (theme === "system") {
+        // Check system preference
+        effectiveTheme = window.matchMedia("(prefers-color-scheme: dark)")
+          .matches
+          ? "dark"
+          : "light"
+      } else {
+        effectiveTheme = theme as "dark" | "light"
+      }
+      
+      // Update resolved theme state 
+      setResolvedTheme(effectiveTheme)
+      
+      // Apply the theme class
+      root.classList.add(effectiveTheme)
+      
+      // Add smooth transition for background and text color changes
+      if (!root.style.getPropertyValue('--theme-transition')) {
+        root.style.setProperty(
+          '--theme-transition', 
+          'background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease'
+        )
+        root.style.transition = 'var(--theme-transition)'
+      }
+    } catch (e) {
+      console.error("Error applying theme:", e)
+      // Fallback to dark theme in case of error
+      root.classList.add("dark")
+      setResolvedTheme("dark")
     }
-    
-    root.classList.add(theme)
   }, [theme])
 
   const value = {
     theme,
+    resolvedTheme,
+    isDark: resolvedTheme === "dark",
     setTheme: (theme: Theme) => {
-      localStorage.setItem(storageKey, theme)
+      try {
+        localStorage.setItem(storageKey, theme)
+      } catch (e) {
+        console.warn("Failed to save theme preference to localStorage:", e)
+      }
       setTheme(theme)
     },
   }
