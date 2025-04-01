@@ -1,38 +1,50 @@
 import { Moon, Sun } from "lucide-react"
 import { useTheme } from "./theme-provider"
 import { Switch } from "@/components/ui/switch"
+import { useCallback } from "react"
 
 export function ThemeToggle() {
   const { theme, setTheme, isDark } = useTheme()
   
-  const handleToggle = (checked: boolean) => {
+  // Use callback to memoize the handler function
+  const handleToggle = useCallback((checked: boolean) => {
     setTheme(checked ? "dark" : "light")
-  }
+  }, [setTheme])
 
   return (
-    <div className="flex items-center gap-1.5 relative">
+    <div className="flex items-center gap-2 relative">
+      {/* Sun icon */}
       <Sun 
-        className={`h-[1.1rem] w-[1.1rem] transition-all duration-300 ${
+        className={`h-[1.1rem] w-[1.1rem] transition-all duration-300 ease-in-out select-none ${
           isDark 
-            ? 'text-yellow-400 opacity-50 scale-90' 
-            : 'text-yellow-500 opacity-100 scale-100'
+            ? 'text-yellow-400/70 opacity-50 scale-90 rotate-0' 
+            : 'text-yellow-500 opacity-100 scale-110 rotate-12'
         }`} 
       />
+      
+      {/* Theme switch */}
       <Switch 
         id="theme-mode"
         checked={isDark}
         onCheckedChange={handleToggle}
-        className="data-[state=checked]:bg-slate-700 dark:data-[state=checked]:bg-slate-600 shadow-md"
+        className="data-[state=checked]:bg-slate-700 dark:data-[state=checked]:bg-slate-600 shadow-md 
+                  hover:shadow-lg transition-all duration-300 cursor-pointer"
         aria-label="Toggle dark mode"
       />
+      
+      {/* Moon icon */}
       <Moon 
-        className={`h-[1.1rem] w-[1.1rem] transition-all duration-300 ${
+        className={`h-[1.1rem] w-[1.1rem] transition-all duration-300 ease-in-out select-none ${
           isDark 
-            ? 'text-blue-300 opacity-100 scale-100' 
-            : 'text-slate-700 opacity-50 scale-90'
+            ? 'text-blue-300 opacity-100 scale-110 rotate-12' 
+            : 'text-slate-700/70 opacity-50 scale-90 rotate-0'
         }`} 
       />
-      <span className="sr-only">Toggle between dark and light mode</span>
+      
+      {/* Hidden text for screen readers */}
+      <span className="sr-only">
+        Toggle between dark and light mode. Current mode: {isDark ? 'Dark' : 'Light'}
+      </span>
     </div>
   )
 }

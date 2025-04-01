@@ -24,79 +24,111 @@ const initialState: ThemeProviderState = {
 
 const ThemeProviderContext = createContext<ThemeProviderState>(initialState)
 
+/**
+ * Simple function to try localStorage operations with fallbacks
+ */
+function safeLocalStorage(operation: 'get' | 'set', key: string, value?: string): string | null {
+  try {
+    if (operation === 'get') {
+      return localStorage.getItem(key)
+    } else if (operation === 'set' && value !== undefined) {
+      localStorage.setItem(key, value)
+      return value
+    }
+    return null
+  } catch (e) {
+    console.warn(`LocalStorage ${operation} operation failed:`, e)
+    return null
+  }
+}
+
+/**
+ * Theme provider component that manages application theme state
+ */
 export function ThemeProvider({
   children,
-  defaultTheme = "dark", // Change default to dark mode
+  defaultTheme = "dark",
   storageKey = "moonvault-ui-theme",
   ...props
 }: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(
-    () => {
-      try {
-        return (localStorage.getItem(storageKey) as Theme) || defaultTheme
-      } catch (e) {
-        console.warn("Failed to access localStorage for theme preference:", e)
-        return defaultTheme
-      }
-    }
+  // Initialize theme state from localStorage or default
+  const [theme, setThemeState] = useState<Theme>(
+    () => (safeLocalStorage('get', storageKey) as Theme) || defaultTheme
   )
   
+  // Keep track of the actual applied theme (dark or light)
   const [resolvedTheme, setResolvedTheme] = useState<"dark" | "light">("dark")
 
+  // Set theme in localStorage and state
+  const setTheme = (newTheme: Theme) => {
+    safeLocalStorage('set', storageKey, newTheme)
+    setThemeState(newTheme)
+  }
+
+  // Apply theme to document element
   useEffect(() => {
-    const root = window.document.documentElement
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)")
+    const root = document.documentElement
     
-    // Remove both themes first
-    root.classList.remove("light", "dark")
-    
-    try {
-      // Determine which theme to use
+    // Function to update theme based on current state
+    const applyTheme = () => {
+      // First, clean up existing classes
+      root.classList.remove("light", "dark")
+      
+      // Determine effective theme
       let effectiveTheme: "dark" | "light"
       
       if (theme === "system") {
-        // Check system preference
-        effectiveTheme = window.matchMedia("(prefers-color-scheme: dark)")
-          .matches
-          ? "dark"
-          : "light"
+        effectiveTheme = mediaQuery.matches ? "dark" : "light"
       } else {
         effectiveTheme = theme as "dark" | "light"
       }
       
-      // Update resolved theme state 
-      setResolvedTheme(effectiveTheme)
-      
-      // Apply the theme class
+      // Apply theme class
       root.classList.add(effectiveTheme)
       
-      // Add smooth transition for background and text color changes
-      if (!root.style.getPropertyValue('--theme-transition')) {
-        root.style.setProperty(
-          '--theme-transition', 
-          'background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease'
-        )
-        root.style.transition = 'var(--theme-transition)'
+      // Update state
+      setResolvedTheme(effectiveTheme)
+      
+      // Apply theme to document color scheme for system UI
+      document.documentElement.style.colorScheme = effectiveTheme
+    }
+    
+    // Initial application
+    applyTheme()
+    
+    // Update when system preference changes (only matters for "system" theme)
+    const handleMediaChange = () => {
+      if (theme === "system") {
+        applyTheme()
       }
-    } catch (e) {
-      console.error("Error applying theme:", e)
-      // Fallback to dark theme in case of error
-      root.classList.add("dark")
-      setResolvedTheme("dark")
+    }
+    
+    // Add media query listener
+    try {
+      mediaQuery.addEventListener("change", handleMediaChange)
+    } catch (err) {
+      // Fallback for older browsers
+      mediaQuery.addListener?.(handleMediaChange)
+    }
+    
+    // Cleanup
+    return () => {
+      try {
+        mediaQuery.removeEventListener("change", handleMediaChange)
+      } catch (err) {
+        // Fallback for older browsers
+        mediaQuery.removeListener?.(handleMediaChange)
+      }
     }
   }, [theme])
 
+  // Context value
   const value = {
     theme,
     resolvedTheme,
     isDark: resolvedTheme === "dark",
-    setTheme: (theme: Theme) => {
-      try {
-        localStorage.setItem(storageKey, theme)
-      } catch (e) {
-        console.warn("Failed to save theme preference to localStorage:", e)
-      }
-      setTheme(theme)
-    },
+    setTheme,
   }
 
   return (
@@ -106,6 +138,9 @@ export function ThemeProvider({
   )
 }
 
+/**
+ * Hook to access the theme context
+ */
 export const useTheme = () => {
   const context = useContext(ThemeProviderContext)
   
