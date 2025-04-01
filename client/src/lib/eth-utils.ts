@@ -99,7 +99,7 @@ export const validateAndResolveAddress = async (input: string): Promise<string |
     }
     
     // Check if input might be an ENS name (contains dot/period)
-    if (input && input.indexOf('.') !== -1) {
+    if (input && input.includes('.')) {
       return await resolveEnsName(input);
     }
     
@@ -229,6 +229,99 @@ export const formatEthPrice = (price: string): string => {
 // Format USD price with $ symbol
 export const formatUsdPrice = (price: string): string => {
   return `$${price}`;
+};
+
+/**
+ * Check if a wallet address has an ENS name
+ * 
+ * @param address The Ethereum address to check
+ * @returns Boolean indicating if the wallet has an ENS name
+ */
+export const hasEnsName = async (address: string): Promise<boolean> => {
+  try {
+    const ensName = await lookupEnsName(address);
+    return ensName !== null;
+  } catch (error) {
+    console.error("Error checking ENS name:", error);
+    return false;
+  }
+};
+
+/**
+ * Format a wallet address for display, showing ENS name if available
+ * 
+ * @param address The Ethereum address to format
+ * @returns The ENS name or shortened address
+ */
+export const formatAddressOrEns = async (address: string): Promise<string> => {
+  try {
+    // Try to get ENS name first
+    const ensName = await lookupEnsName(address);
+    if (ensName) {
+      return ensName;
+    }
+    // Fall back to shortened address
+    return shortenAddress(address);
+  } catch (error) {
+    console.error("Error formatting address/ENS:", error);
+    return shortenAddress(address);
+  }
+};
+
+/**
+ * Check if an ENS name is available for registration
+ * 
+ * @param ensName The ENS name to check (without .eth suffix if not included)
+ * @returns Boolean indicating if the name is available
+ */
+export const isEnsNameAvailable = async (ensName: string): Promise<boolean> => {
+  try {
+    // Ensure the name has .eth suffix
+    const fullName = ensName.endsWith('.eth') ? ensName : `${ensName}.eth`;
+    
+    // Try to resolve the name - if it resolves to an address, it's taken
+    const provider = getProvider('ethereum');
+    const address = await provider.resolveName(fullName);
+    
+    // If there's no address, the name is available
+    return address === null;
+  } catch (error) {
+    console.error("Error checking ENS name availability:", error);
+    // Default to unavailable in case of errors
+    return false;
+  }
+};
+
+/**
+ * Register an ENS name (simplified demo implementation)
+ * 
+ * @param ensName The ENS name to register (without .eth suffix if not included)
+ * @param address The Ethereum address to register the name to
+ * @returns Boolean indicating registration success
+ */
+export const registerEnsName = async (ensName: string, address: string): Promise<boolean> => {
+  try {
+    // For demo purposes, we'll just log that we would register the name
+    // In a real app, this would interact with the ENS registrar contract
+    console.log(`[DEMO] Registering ENS name: ${ensName} for address: ${address}`);
+    
+    // This is where we would make contract calls to the ENS registrar
+    // For the demo, we'll simulate success for names that aren't in our hardcoded list
+    const fullName = ensName.endsWith('.eth') ? ensName : `${ensName}.eth`;
+    const knownNames = ['vitalik.eth', 'nick.eth', 'metamask.eth', 'uniswap.eth'];
+    const isAvailable = !knownNames.includes(fullName.toLowerCase());
+    
+    if (isAvailable) {
+      console.log(`[DEMO] Successfully registered ${fullName}`);
+      return true;
+    } else {
+      console.log(`[DEMO] Failed to register ${fullName} - name is already taken`);
+      return false;
+    }
+  } catch (error) {
+    console.error("Error registering ENS name:", error);
+    return false;
+  }
 };
 
 // Add TypeScript type definitions for Phantom wallet

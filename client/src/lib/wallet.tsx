@@ -4,7 +4,12 @@ import {
   connectWallet, 
   connectPhantomWallet,
   importFromSeedPhrase as importWalletFromSeedPhrase, 
-  generateAddress 
+  generateAddress,
+  lookupEnsName,
+  hasEnsName,
+  formatAddressOrEns,
+  isEnsNameAvailable,
+  registerEnsName
 } from './eth-utils'
 import { apiRequest } from './queryClient'
 import { WalletGenerator, DecryptedWallet } from './wallet-generator'
@@ -42,6 +47,13 @@ export interface WalletContextType {
   
   // Network management
   switchToNetwork: (networkName: NetworkName) => Promise<void>;
+  
+  // ENS functionality
+  lookupEnsName: (address: string) => Promise<string | null>;
+  hasEnsName: (address: string) => Promise<boolean>;
+  formatAddressOrEns: (address: string) => Promise<string>;
+  isEnsNameAvailable: (ensName: string) => Promise<boolean>;
+  registerEnsName: (ensName: string, address: string) => Promise<boolean>;
 }
 
 // Response type for the /api/user/connect endpoint
@@ -330,6 +342,27 @@ export const WalletProvider = ({ children }: { children: ReactNode }) => {
   // Get network display name
   const networkDisplayName = CHAIN_CONFIGS[network].chainName
   
+  // Wrap the ENS functions to pass through directly to eth-utils
+  const lookupEnsNameFn = async (address: string): Promise<string | null> => {
+    return lookupEnsName(address);
+  };
+
+  const hasEnsNameFn = async (address: string): Promise<boolean> => {
+    return hasEnsName(address);
+  };
+
+  const formatAddressOrEnsFn = async (address: string): Promise<string> => {
+    return formatAddressOrEns(address);
+  };
+
+  const isEnsNameAvailableFn = async (ensName: string): Promise<boolean> => {
+    return isEnsNameAvailable(ensName);
+  };
+
+  const registerEnsNameFn = async (ensName: string, address: string): Promise<boolean> => {
+    return registerEnsName(ensName, address);
+  };
+
   return (
     <WalletContext.Provider
       value={{
@@ -354,7 +387,12 @@ export const WalletProvider = ({ children }: { children: ReactNode }) => {
         importWalletFromPrivateKey,
         importFromSeedPhrase,
         disconnect,
-        switchToNetwork
+        switchToNetwork,
+        lookupEnsName: lookupEnsNameFn,
+        hasEnsName: hasEnsNameFn,
+        formatAddressOrEns: formatAddressOrEnsFn,
+        isEnsNameAvailable: isEnsNameAvailableFn,
+        registerEnsName: registerEnsNameFn
       }}
     >
       {children}
