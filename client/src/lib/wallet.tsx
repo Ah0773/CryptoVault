@@ -107,7 +107,8 @@ export const WalletProvider = ({ children }: { children: ReactNode }) => {
       // Get network provider
       const provider = getProvider(network);
       const balance = await provider.getBalance(walletAddress);
-      const formattedBalance = ethers.formatEther(balance);
+      // Convert balance (BigInt) to ether using manual calculation (1 ETH = 10^18 wei)
+      const formattedBalance = (Number(balance) / 1e18).toString();
       setBalance(formattedBalance);
       
       // Calculate USD value (simplified for this example)

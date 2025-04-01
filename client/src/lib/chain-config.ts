@@ -76,9 +76,18 @@ export const CHAIN_CONFIGS: Record<NetworkName, ChainConfig> = {
  * @param network The network name
  * @returns An ethers provider for the specified network
  */
-export function getProvider(network: NetworkName): ethers.JsonRpcProvider {
+export function getProvider(network: NetworkName): any {
   const config = CHAIN_CONFIGS[network];
-  return new ethers.JsonRpcProvider(config.rpcUrls[0]);
+  
+  // Since we're having TypeScript compatibility issues with ethers versions,
+  // use a more flexible approach with a type cast
+  try {
+    // Try the v6 approach first
+    return new (ethers as any).JsonRpcProvider(config.rpcUrls[0]);
+  } catch (error) {
+    // Fallback to v5 approach if v6 fails
+    return new (ethers as any).providers.JsonRpcProvider(config.rpcUrls[0]);
+  }
 }
 
 /**

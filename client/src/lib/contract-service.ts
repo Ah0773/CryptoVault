@@ -85,7 +85,7 @@ export async function mintNFT(
   network: NetworkName,
   signer: ethers.Signer,
   royaltyBps: number = 250 // Default 2.5% royalty
-): Promise<ethers.ContractTransactionReceipt> {
+): Promise<any> {
   const contract = await getNFTContract(network, signer);
   
   // Convert CID to IPFS URI
