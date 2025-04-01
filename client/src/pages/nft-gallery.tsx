@@ -69,19 +69,25 @@ export default function NFTGalleryPage() {
   const [selectedNFT, setSelectedNFT] = useState<NFT | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   
+  interface UserData {
+    id: number;
+    username: string;
+    walletAddress: string;
+  }
+  
   // Fetch user info if connected
-  const { data: userData = {}, isLoading: userLoading } = useQuery({
+  const { data: userData = {} as UserData, isLoading: userLoading } = useQuery<UserData>({
     queryKey: address ? ['/api/user', address] : [''],
     enabled: !!address,
   });
   
   // Fetch collections
-  const { data: collections = [], isLoading: collectionsLoading } = useQuery({
+  const { data: collections = [] as Collection[], isLoading: collectionsLoading } = useQuery<Collection[]>({
     queryKey: ['/api/collections'],
   });
   
   // Fetch NFTs for the user
-  const { data: nfts = [], isLoading: nftsLoading } = useQuery({
+  const { data: nfts = [] as NFT[], isLoading: nftsLoading } = useQuery<NFT[]>({
     queryKey: userData && 'id' in userData ? ['/api/nfts', userData.id] : [''],
     enabled: !!userData && 'id' in userData,
   });
@@ -255,7 +261,7 @@ export default function NFTGalleryPage() {
                 <Filter className="mr-2 h-4 w-4" />
                 {filterOption === 'all' 
                   ? 'All Collections' 
-                  : collections?.find((c: Collection) => c.id === filterOption)?.name || 'Filter'}
+                  : collections.find((c: Collection) => c.id === filterOption)?.name || 'Filter'}
                 <ChevronDown className="ml-2 h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -264,7 +270,7 @@ export default function NFTGalleryPage() {
                 All Collections
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              {collections?.map((collection: Collection) => (
+              {collections.map((collection: Collection) => (
                 <DropdownMenuItem 
                   key={collection.id} 
                   onClick={() => setFilterOption(collection.id)}

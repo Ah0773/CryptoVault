@@ -7,11 +7,18 @@ import StatCard from "@/components/stat-card";
 import TransactionTable from "@/components/transaction-table";
 import NftDetailModal from "@/components/nft-detail-modal";
 import { useWallet } from "@/lib/wallet";
-import { NftWithCollection } from "@shared/schema";
+import { Collection, NftWithCollection } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+
+interface UserStats {
+  totalNfts: number;
+  collections: number;
+  floorValue: string;
+  lastTransaction: string;
+}
 
 export default function Home() {
   const { userId, status } = useWallet();
@@ -26,25 +33,25 @@ export default function Home() {
   
   // Fetch NFT data
   const { 
-    data: nfts = [], 
+    data: nfts = [] as NftWithCollection[], 
     isLoading: isLoadingNfts,
     error: nftsError
-  } = useQuery({
+  } = useQuery<NftWithCollection[]>({
     queryKey: userId ? [`/api/nfts/${userId}`] : [''],
     enabled: status === "connected" && !!userId
   });
   
   // Fetch user stats
   const { 
-    data: stats = {},
+    data: stats = {} as UserStats,
     isLoading: isLoadingStats,
-  } = useQuery({
+  } = useQuery<UserStats>({
     queryKey: userId ? [`/api/user/${userId}/stats`] : [''],
     enabled: status === "connected" && !!userId
   });
   
   // Fetch collections for filter
-  const { data: collections = [] } = useQuery({
+  const { data: collections = [] as Collection[] } = useQuery<Collection[]>({
     queryKey: ["/api/collections"],
     enabled: status === "connected"
   });
@@ -117,7 +124,7 @@ export default function Home() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Collections</SelectItem>
-                    {collections.map((collection: any) => (
+                    {collections.map((collection: Collection) => (
                       <SelectItem key={collection.id} value={collection.id.toString()}>
                         {collection.name}
                       </SelectItem>
