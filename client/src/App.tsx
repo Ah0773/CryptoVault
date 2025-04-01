@@ -11,12 +11,13 @@ import { WalletProvider } from "@/lib/wallet";
 import Sidebar from "@/components/sidebar";
 import MobileNav from "@/components/mobile-nav";
 import { WebSocketProvider } from "@/components/websocket-provider";
+import { ThemeProvider } from "@/lib/theme-provider";
 
 function Router() {
   const [location] = useLocation();
   
   return (
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="flex min-h-screen bg-background">
       <Sidebar />
       <MobileNav />
       
@@ -37,12 +38,14 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <WalletProvider>
-        <WebSocketProvider>
-          <Router />
-          <Toaster />
-        </WebSocketProvider>
-      </WalletProvider>
+      <ThemeProvider>
+        <WalletProvider>
+          <WebSocketProvider>
+            <Router />
+            <Toaster />
+          </WebSocketProvider>
+        </WalletProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }
