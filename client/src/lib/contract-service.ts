@@ -14,7 +14,7 @@ import { toIPFSUri } from './ipfs-service';
 const CONTRACT_ADDRESSES: Record<NetworkName, string> = {
   'ethereum': '0x0000000000000000000000000000000000000000',
   'polygon': '0x0000000000000000000000000000000000000000',
-  'bsc': '0x0000000000000000000000000000000000000000'
+  'bsc': '0x66fc29Ab9A3A1ce4A7bFb9c1364Dac92E97fe554'
 };
 
 // Contract addresses for testnets

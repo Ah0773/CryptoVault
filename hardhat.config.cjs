@@ -11,6 +11,7 @@ const ALCHEMY_API_KEY = process.env.ALCHEMY_API_KEY || "";
 const PRIVATE_KEY = process.env.PRIVATE_KEY || "0x0000000000000000000000000000000000000000000000000000000000000000";
 const POLYGONSCAN_API_KEY = process.env.POLYGONSCAN_API_KEY || "";
 const ETHERSCAN_API_KEY = process.env.ETHERSCAN_API_KEY || "";
+const BSCSCAN_API_KEY = process.env.BSCSCAN_API_KEY || "";
 module.exports = {
   solidity: {
     version: "0.8.17",
@@ -79,6 +80,9 @@ module.exports = {
       // For Polygon & testnets
       polygon: POLYGONSCAN_API_KEY,
       polygonMumbai: POLYGONSCAN_API_KEY,
+      // For BSC & testnets
+      bsc: BSCSCAN_API_KEY,
+      bscTestnet: BSCSCAN_API_KEY
     }
   }
 };
