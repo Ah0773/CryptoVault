@@ -40,10 +40,9 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <WalletProvider>
-          <WebSocketProvider>
-            <Router />
-            <Toaster />
-          </WebSocketProvider>
+          {/* WebSocketProvider temporarily disabled due to reconnection issues */}
+          <Router />
+          <Toaster />
         </WalletProvider>
       </ThemeProvider>
     </QueryClientProvider>
