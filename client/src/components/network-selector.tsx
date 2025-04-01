@@ -1,17 +1,23 @@
 import { useState } from 'react';
 import { useWallet } from '@/lib/wallet';
 import { NetworkName, CHAIN_CONFIGS } from '@/lib/chain-config';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Wifi, Globe } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
-export default function NetworkSelector() {
+interface NetworkSelectorProps {
+  onOpenNetworkWizard?: () => void;
+}
+
+export default function NetworkSelector({ onOpenNetworkWizard }: NetworkSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
   const { toast } = useToast();
   
@@ -99,6 +105,21 @@ export default function NetworkSelector() {
             {network === networkName && <Check className="h-4 w-4 text-primary" />}
           </DropdownMenuItem>
         ))}
+        
+        <DropdownMenuSeparator />
+        
+        <DropdownMenuItem
+          className="flex items-center justify-between cursor-pointer"
+          onClick={() => onOpenNetworkWizard && onOpenNetworkWizard()}
+        >
+          <div className="flex items-center space-x-2">
+            <div className="w-4 h-4 flex items-center justify-center">
+              <Globe className="h-4 w-4 text-primary" />
+            </div>
+            <span>Network Wizard</span>
+          </div>
+          <Wifi className="h-4 w-4 text-primary" />
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

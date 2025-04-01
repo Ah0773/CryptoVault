@@ -17,6 +17,7 @@ import { DialogTitle } from "@/components/ui/dialog";
 import WalletGenerator from "@/components/wallet-generator";
 import SavedWallets from "@/components/saved-wallets";
 import NetworkSelector from "@/components/network-selector";
+import NetworkConnectionWizard from "@/components/network-connection-wizard";
 import EnsRegisterModal from "@/components/ens-register-modal";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -32,7 +33,9 @@ import {
   KeyRound,
   Moon,
   AtSign,
-  Tag
+  Tag,
+  Globe,
+  Wifi
 } from "lucide-react"
 
 export default function WalletConnector() {
@@ -59,6 +62,7 @@ export default function WalletConnector() {
   const [showWalletGenerator, setShowWalletGenerator] = useState(false);
   const [showSavedWallets, setShowSavedWallets] = useState(false);
   const [showEnsRegister, setShowEnsRegister] = useState(false);
+  const [showNetworkWizard, setShowNetworkWizard] = useState(false);
   const [ensName, setEnsName] = useState<string | null>(null);
   const [isLoadingEns, setIsLoadingEns] = useState(false);
   
@@ -281,7 +285,7 @@ export default function WalletConnector() {
   return (
     <div className="flex items-center space-x-3">
       {/* Network Selector */}
-      <NetworkSelector />
+      <NetworkSelector onOpenNetworkWizard={() => setShowNetworkWizard(true)} />
       
       {/* Balance Display (desktop only) */}
       <div className="hidden md:flex flex-col items-end mr-2">
@@ -352,6 +356,13 @@ export default function WalletConnector() {
           <DropdownMenuItem className="cursor-pointer">
             <Settings className="h-4 w-4 mr-2 text-gray-500" />
             Settings
+          </DropdownMenuItem>
+          <DropdownMenuItem 
+            onClick={() => setShowNetworkWizard(true)}
+            className="cursor-pointer"
+          >
+            <Globe className="h-4 w-4 mr-2 text-primary" />
+            Network Connection Wizard
           </DropdownMenuItem>
           <DropdownMenuItem 
             onClick={() => setShowWalletGenerator(true)}
@@ -430,6 +441,12 @@ export default function WalletConnector() {
       <EnsRegisterModal
         open={showEnsRegister}
         onClose={() => setShowEnsRegister(false)}
+      />
+      
+      {/* Network Connection Wizard */}
+      <NetworkConnectionWizard
+        open={showNetworkWizard}
+        onClose={() => setShowNetworkWizard(false)}
       />
     </div>
   );

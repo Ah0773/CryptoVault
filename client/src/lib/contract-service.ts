@@ -1,17 +1,28 @@
 /**
  * Contract interaction service for NFT minting and management
+ * 
+ * This service handles interaction with the MoonVaultNFT smart contract
+ * on supported networks (Ethereum, Polygon, BSC).
  */
 import { ethers } from 'ethers';
-import SimpleNFTArtifact from '../contracts/SimpleNFT.json';
+import MoonVaultNFTArtifact from '../contracts/MoonVaultNFT.json';
 import { NetworkName, getProvider } from './chain-config';
 import { toIPFSUri } from './ipfs-service';
 
-// Contract addresses from the artifact
-const CONTRACT_ADDRESSES: Record<number, string> = {
-  // Mumbai testnet
-  80001: SimpleNFTArtifact.networks[80001]?.address,
-  // Polygon mainnet
-  137: SimpleNFTArtifact.networks[137]?.address
+// Contract addresses for mainnet
+// These should be updated after actual deployment
+const CONTRACT_ADDRESSES: Record<NetworkName, string> = {
+  'ethereum': '0x0000000000000000000000000000000000000000',
+  'polygon': '0x0000000000000000000000000000000000000000',
+  'bsc': '0x0000000000000000000000000000000000000000'
+};
+
+// Contract addresses for testnets
+// These should be updated after actual deployment
+const TESTNET_CONTRACT_ADDRESSES: Record<NetworkName, string> = {
+  'ethereum': '0x0000000000000000000000000000000000000000', // Goerli/Sepolia
+  'polygon': '0x0000000000000000000000000000000000000000', // Mumbai
+  'bsc': '0x0000000000000000000000000000000000000000' // BSC Testnet
 };
 
 // Chain IDs for networks
@@ -23,7 +34,7 @@ const CHAIN_IDS: Record<NetworkName, number> = {
 
 // Testnet Chain IDs
 const TESTNET_CHAIN_IDS: Record<NetworkName, number> = {
-  'ethereum': 5, // Goerli
+  'ethereum': 11155111, // Sepolia (updated from Goerli)
   'polygon': 80001, // Mumbai
   'bsc': 97 // BSC Testnet
 };
@@ -39,11 +50,13 @@ export async function getNFTContract(network: NetworkName, signer?: ethers.Signe
   // Determine if we should use testnet (for development)
   const useTestnet = true; // Toggle this based on environment
   
-  const chainId = useTestnet ? TESTNET_CHAIN_IDS[network] : CHAIN_IDS[network];
-  const contractAddress = CONTRACT_ADDRESSES[chainId];
+  // Get the correct contract address based on network environment
+  const contractAddress = useTestnet 
+    ? TESTNET_CONTRACT_ADDRESSES[network] 
+    : CONTRACT_ADDRESSES[network];
   
-  if (!contractAddress) {
-    throw new Error(`Contract not deployed on network ${network} (chain ID: ${chainId})`);
+  if (!contractAddress || contractAddress === '0x0000000000000000000000000000000000000000') {
+    throw new Error(`Contract not deployed on network ${network}`);
   }
   
   const provider = getProvider(network);
@@ -51,7 +64,7 @@ export async function getNFTContract(network: NetworkName, signer?: ethers.Signe
   
   return new ethers.Contract(
     contractAddress,
-    SimpleNFTArtifact.abi,
+    MoonVaultNFTArtifact.abi,
     signerOrProvider
   );
 }
@@ -63,13 +76,15 @@ export async function getNFTContract(network: NetworkName, signer?: ethers.Signe
  * @param metadataCid The IPFS CID for the metadata
  * @param network The network to mint on
  * @param signer The signer (wallet) to use
+ * @param royaltyBps Royalty percentage in basis points (optional, e.g., 250 = 2.5%)
  * @returns The transaction receipt
  */
 export async function mintNFT(
   recipient: string,
   metadataCid: string,
   network: NetworkName,
-  signer: ethers.Signer
+  signer: ethers.Signer,
+  royaltyBps: number = 250 // Default 2.5% royalty
 ): Promise<ethers.ContractTransactionReceipt> {
   const contract = await getNFTContract(network, signer);
   
@@ -77,7 +92,9 @@ export async function mintNFT(
   const tokenURI = toIPFSUri(metadataCid);
   
   // Call the mintNFT function on the contract
-  const tx = await contract.mintNFT(recipient, tokenURI);
+  // Our contract has parameters (to, uri, royaltyBps) and is payable
+  const mintFee = await contract.mintFee();
+  const tx = await contract.mintNFT(recipient, tokenURI, royaltyBps, { value: mintFee });
   
   // Wait for the transaction to be mined
   const receipt = await tx.wait();
@@ -99,13 +116,17 @@ export async function getOwnedNFTs(
   try {
     const contract = await getNFTContract(network);
     
-    // Note: This is a simplified implementation
-    // In a real-world scenario, you would need to index events
-    // or use a service like Moralis, Alchemy, or The Graph
+    // Use the ERC721Enumerable functionality to get owned tokens
+    const balance = await contract.balanceOf(ownerAddress);
+    const tokenIds: number[] = [];
     
-    // Mock implementation for demo purposes
-    // In production, you'd use contract events or an indexing service
-    return [1, 2, 3]; // Placeholder
+    // Loop through and get each token ID
+    for (let i = 0; i < balance; i++) {
+      const tokenId = await contract.tokenOfOwnerByIndex(ownerAddress, i);
+      tokenIds.push(Number(tokenId));
+    }
+    
+    return tokenIds;
   } catch (error) {
     console.error('Error getting owned NFTs:', error);
     return [];

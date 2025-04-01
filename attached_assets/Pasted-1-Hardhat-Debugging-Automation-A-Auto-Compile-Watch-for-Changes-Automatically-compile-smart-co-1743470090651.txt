@@ -1,0 +1,152 @@
+1. Hardhat Debugging & Automation
+A. Auto Compile & Watch for Changes
+Automatically compile smart contracts when files are updated:
+
+bash
+Copy
+Edit
+npx hardhat compile --watch
+B. Verify Smart Contract on PolygonScan (Public Deployment)
+Once deployed, verify your contract to make it accessible on PolygonScan:
+
+bash
+Copy
+Edit
+npx hardhat verify --network polygon CONTRACT_ADDRESS "ConstructorArg1" "ConstructorArg2"
+(Replace CONTRACT_ADDRESS and constructor args accordingly)
+
+2. Auto Format Code (Prettier, ESLint, Solhint)
+A. Install Linters & Formatters
+Keep Solidity, JavaScript, and React code clean:
+
+bash
+Copy
+Edit
+npm install --save-dev prettier eslint solhint
+B. Format Solidity Smart Contracts
+bash
+Copy
+Edit
+npx solhint --fix contracts/**/*.sol
+C. Format JavaScript/React Code
+bash
+Copy
+Edit
+npx prettier --write .
+npx eslint . --fix
+3. Web3 & Blockchain Debugging
+A. Check Wallet Balance (Polygon)
+javascript
+Copy
+Edit
+const balance = await provider.getBalance(walletAddress);
+console.log(ethers.utils.formatEther(balance));  // Convert balance to ETH format
+B. Debug Failed Transactions
+javascript
+Copy
+Edit
+try {
+  const tx = await contract.someFunction();
+  await tx.wait();
+} catch (error) {
+  console.error("Transaction failed:", error);
+}
+C. Get Gas Estimates Before Transactions
+javascript
+Copy
+Edit
+const gasEstimate = await contract.estimateGas.someFunction();
+console.log("Estimated Gas:", gasEstimate.toString());
+4. Hardhat Local Node with Forking (Test Real-World Data)
+To simulate mainnet/testnet inside your IDE for development:
+
+bash
+Copy
+Edit
+npx hardhat node --fork https://polygon-mainnet.infura.io/v3/YOUR_INFURA_PROJECT_ID
+(This allows you to interact with real blockchain data locally)
+
+5. NFT Metadata Upload & Storage
+A. Upload NFT Metadata to IPFS (Pinata)
+Use Pinata CLI to upload files and metadata:
+
+bash
+Copy
+Edit
+pinata-cli pin ./metadata.json --name "NFT Metadata"
+B. Retrieve IPFS CID (Content Identifier)
+After upload, get the IPFS CID:
+
+bash
+Copy
+Edit
+pinata-cli ls
+6. Automate Tests with Hardhat
+A. Run All Smart Contract Tests
+bash
+Copy
+Edit
+npx hardhat test
+B. Run Specific Smart Contract Test
+bash
+Copy
+Edit
+npx hardhat test test/NFT.test.js
+C. Run Tests with Gas Report
+bash
+Copy
+Edit
+npx hardhat test --gas-reporter
+7. Environment Variables & Security
+A. Store Private Keys Securely
+Instead of hardcoding, use .env:
+
+bash
+Copy
+Edit
+npm install dotenv
+Then create a .env file:
+
+ini
+Copy
+Edit
+PRIVATE_KEY=your_private_key_here
+INFURA_API_KEY=your_infura_api_key
+And load it in your script:
+
+javascript
+Copy
+Edit
+require("dotenv").config();
+const privateKey = process.env.PRIVATE_KEY;
+8. Auto Restart Next.js Server on Changes
+bash
+Copy
+Edit
+npm install -g nodemon
+nodemon --exec "npm run dev"
+9. Run & Debug Frontend Code Efficiently
+A. Check Ethers/Web3 Connection
+javascript
+Copy
+Edit
+const provider = new ethers.providers.Web3Provider(window.ethereum);
+console.log("Connected to:", provider.network.name);
+B. Get NFT Token URI
+javascript
+Copy
+Edit
+const tokenURI = await contract.tokenURI(tokenId);
+console.log("NFT Metadata:", tokenURI);
+10. Deploy Frontend Faster
+A. Deploy Next.js to Vercel
+bash
+Copy
+Edit
+npx vercel --prod
+B. Deploy React to Netlify
+bash
+Copy
+Edit
+npx netlify deploy --prod
+These commands will boost your development speed while keeping debugging, automation, and deployment smooth.
