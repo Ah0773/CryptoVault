@@ -19,6 +19,10 @@ const CookieConsent = lazyLoad(() => import("@/components/cookie-consent"), { co
 const Home = lazyLoad(() => import("@/pages/home"));
 const NFTGallery = lazyLoad(() => import("@/pages/nft-gallery"));
 const CreateNFT = lazyLoad(() => import("@/pages/create-nft"));
+const Favorites = lazyLoad(() => import("@/pages/favorites"));
+const Transactions = lazyLoad(() => import("@/pages/transactions"));
+const Settings = lazyLoad(() => import("@/pages/settings"));
+const Wallet = lazyLoad(() => import("@/pages/wallet"));
 const Legal = lazyLoad(() => import("@/pages/legal"), { compact: true });
 const NotFound = lazyLoad(() => import("@/pages/not-found"), { compact: true });
 
@@ -61,6 +65,10 @@ function Router() {
               <Route path="/" component={Home} />
               <Route path="/nft-gallery" component={NFTGallery} />
               <Route path="/create-nft" component={CreateNFT} />
+              <Route path="/favorites" component={Favorites} />
+              <Route path="/transactions" component={Transactions} />
+              <Route path="/settings" component={Settings} />
+              <Route path="/wallet" component={Wallet} />
               <Route path="/legal/:document" component={Legal} />
               <Route path="/legal" component={Legal} />
               <Route component={NotFound} />
@@ -80,7 +88,12 @@ function App() {
       // @ts-ignore - TypeScript doesn't include requestIdleCallback by default
       window.requestIdleCallback(() => {
         // Preload future routes during idle time for better performance
-        // We'll implement this when we have more pages
+        import("@/pages/nft-gallery");
+        import("@/pages/create-nft");
+        import("@/pages/favorites");
+        import("@/pages/transactions");
+        import("@/pages/settings");
+        import("@/pages/wallet");
       });
     }
   }, []);
