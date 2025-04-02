@@ -11,6 +11,8 @@ import dotenv from 'dotenv';
 import securityModule, { isProduction } from "./security";
 import validators from "./validators";
 import cdnConfig from "./cdn-config";
+import path from "path";
+import fs from "fs";
 
 // Load environment variables
 dotenv.config();
@@ -341,6 +343,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // IPFS metadata upload endpoint
   app.post("/api/ipfs/metadata", handleMetadataUpload);
+  
+  // Helper function to get legal documents
+  const getLegalDocument = async (docPath: string): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const fullPath = path.join(process.cwd(), docPath);
+      fs.readFile(fullPath, 'utf8', (err, data) => {
+        if (err) {
+          console.error(`Error reading legal document at ${fullPath}:`, err);
+          reject(err);
+          return;
+        }
+        resolve(data);
+      });
+    });
+  };
+  
+  // Legal document route
+  app.get("/api/legal/:document", cacheMiddleware(3600), async (req, res) => {
+    try {
+      const documentId = req.params.document;
+      
+      // Map document IDs to file paths
+      const documentPaths: Record<string, string> = {
+        'terms-of-service': 'docs/legal/TERMS_OF_SERVICE.md',
+        'privacy-policy': 'docs/legal/PRIVACY_POLICY.md',
+        'blockchain-disclaimer': 'docs/legal/BLOCKCHAIN_DISCLAIMER.md',
+        'regulatory-compliance': 'docs/legal/REGULATORY_COMPLIANCE.md',
+        'compliance-summary': 'docs/legal/COMPLIANCE_SUMMARY.md'
+      };
+      
+      // Check if the requested document exists
+      if (!documentPaths[documentId]) {
+        return res.status(404).json({
+          status: 'error',
+          message: 'Legal document not found'
+        });
+      }
+      
+      // Get the document content
+      const documentContent = await getLegalDocument(documentPaths[documentId]);
+      
+      // Send the document as plain text
+      res.setHeader('Content-Type', 'text/plain');
+      res.send(documentContent);
+      
+    } catch (error) {
+      console.error('Error serving legal document:', error);
+      res.status(500).json({
+        status: 'error',
+        message: 'Failed to retrieve legal document'
+      });
+    }
+  });
   
   // Create NFT
   app.post("/api/nft", async (req, res) => {

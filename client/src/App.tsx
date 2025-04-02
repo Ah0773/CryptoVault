@@ -12,11 +12,14 @@ import { lazyLoad } from "@/lib/lazy-load";
 // Lazy-loaded components with code splitting
 const Sidebar = lazyLoad(() => import("@/components/sidebar"), { compact: true });
 const MobileNav = lazyLoad(() => import("@/components/mobile-nav"), { compact: true });
+const Footer = lazyLoad(() => import("@/components/footer"), { compact: true });
+const CookieConsent = lazyLoad(() => import("@/components/cookie-consent"), { compact: true });
 
 // Lazy-loaded pages
 const Home = lazyLoad(() => import("@/pages/home"));
 const NFTGallery = lazyLoad(() => import("@/pages/nft-gallery"));
 const CreateNFT = lazyLoad(() => import("@/pages/create-nft"));
+const Legal = lazyLoad(() => import("@/pages/legal"), { compact: true });
 const NotFound = lazyLoad(() => import("@/pages/not-found"), { compact: true });
 
 // We'll create fallback components for routes that might not exist yet
@@ -51,17 +54,20 @@ function Router() {
       <Sidebar />
       <MobileNav />
       
-      <div className="flex-1">
-        <main className="min-h-screen pb-16 md:pb-0">
+      <div className="flex-1 flex flex-col">
+        <main className="flex-1 pb-16 md:pb-0">
           <ErrorBoundary>
             <Switch>
               <Route path="/" component={Home} />
               <Route path="/nft-gallery" component={NFTGallery} />
               <Route path="/create-nft" component={CreateNFT} />
+              <Route path="/legal/:document" component={Legal} />
+              <Route path="/legal" component={Legal} />
               <Route component={NotFound} />
             </Switch>
           </ErrorBoundary>
         </main>
+        <Footer />
       </div>
     </div>
   );
@@ -86,6 +92,7 @@ function App() {
           <WalletProvider>
             <WebSocketProvider>
               <Router />
+              <CookieConsent />
               <Toaster />
             </WebSocketProvider>
           </WalletProvider>

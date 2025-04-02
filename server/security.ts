@@ -49,7 +49,7 @@ export function configureHelmet() {
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", ...(isProduction ? [] : ["'unsafe-inline'"]), 'https://cdn.jsdelivr.net'],
+        scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net'],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         imgSrc: ["'self'", 'data:', 'https://ipfs.io', 'https://*.ipfs.nftstorage.link'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],

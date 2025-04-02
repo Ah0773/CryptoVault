@@ -18,9 +18,16 @@ app.use(securityModule.securityHeaders); // Additional security headers
 app.use(express.json({ limit: '10mb' })); // Limit JSON body size
 app.use(express.urlencoded({ extended: false, limit: '10mb' }));
 
-// Configure static assets with CDN support
+// Configure static assets
+const moduleUrl = new URL(import.meta.url);
+const moduleDir = path.dirname(moduleUrl.pathname);
+const publicDir = path.join(moduleDir, 'public');
+
+// Always serve static files from the public directory
+app.use(express.static(publicDir));
+
+// In production, use the CDN config
 if (isProduction) {
-  const publicDir = path.join(__dirname, 'public');
   configureStaticAssets(app, publicDir);
 }
 
