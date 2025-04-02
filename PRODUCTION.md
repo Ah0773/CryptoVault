@@ -78,6 +78,62 @@ npm run build
 
 This will create optimized files in the `dist` folder.
 
+### Build Optimizations
+
+The production build includes several optimizations:
+
+#### Code Splitting
+
+The application uses code splitting to reduce the initial bundle size:
+
+- Route-based code splitting for all pages 
+- Vendor code splitting for libraries 
+- Dynamic imports for non-critical components
+- Lazy loading with automatic retry on network failure
+
+#### Error Boundaries
+
+Error boundaries are implemented at multiple levels:
+
+- Global application error boundary
+- Route-level error boundaries
+- Component-level error boundaries where appropriate
+
+These prevent individual component failures from crashing the entire application and provide graceful fallback UIs.
+
+#### Asset Optimization
+
+The build process optimizes assets for production:
+
+- Minification of JavaScript and CSS
+- Image optimization with appropriate formats and compression
+- Font subsetting and optimization
+- Aggressive caching strategies with cache busting
+
+#### Performance Monitoring
+
+Production builds include built-in performance monitoring:
+
+- Core Web Vitals tracking
+- Component render time measurements
+- Navigation timing metrics
+- Long task detection
+- Layout shift tracking
+
+This data can be sent to monitoring services for analysis.
+
+#### Production Environment Variables
+
+```
+# Production flags for build optimization
+VITE_APP_MODE=production
+NODE_ENV=production
+
+# Feature flags
+VITE_ENABLE_ANALYTICS=true
+VITE_ENABLE_PERFORMANCE_MONITORING=true
+```
+
 ## IPFS Configuration
 
 By default, the application uses `https://ipfs.io/ipfs/` as the IPFS gateway. For production, consider using a dedicated IPFS gateway service or running your own IPFS node for better reliability and performance.

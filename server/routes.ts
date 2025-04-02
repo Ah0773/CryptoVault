@@ -8,6 +8,9 @@ import { WebSocketServer, WebSocket } from 'ws';
 import rateLimit from 'express-rate-limit';
 import NodeCache from 'node-cache';
 import dotenv from 'dotenv';
+import securityModule, { isProduction } from "./security";
+import validators from "./validators";
+import cdnConfig from "./cdn-config";
 
 // Load environment variables
 dotenv.config();
@@ -156,9 +159,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: "Invalid input data", errors: error.errors });
+        return res.status(400).json({ 
+          status: 'error',
+          message: "Invalid input data", 
+          errors: error.errors 
+        });
       }
-      return res.status(500).json({ message: "Server error" });
+      console.error('Error connecting wallet:', error);
+      return res.status(500).json({ 
+        status: 'error',
+        message: "Server error processing wallet connection" 
+      });
     }
   });
   

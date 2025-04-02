@@ -1,70 +1,37 @@
 /**
- * Buffer Polyfill for browser environments
- * This polyfill helps ethers.js and other libraries that expect Node.js Buffer to be available
+ * Buffer Polyfill
+ * 
+ * This module provides buffer polyfill for the browser environment,
+ * which is necessary for Ethereum libraries like ethers.js.
  */
 
-// Import our browser-compatible buffer utility functions
-import { stringToBytes, bytesToString, hexToBytes, bytesToHex } from './buffer-utils';
+import { trackError } from './monitoring';
 
-// Create a simplified Buffer-like class that wraps Uint8Array
-class BufferPolyfill extends Uint8Array {
-  // Static methods that mimic Buffer
-  static from(data: string | ArrayBuffer | ArrayLike<number>, encoding?: string): BufferPolyfill {
-    if (typeof data === 'string') {
-      if (encoding === 'hex') {
-        return new BufferPolyfill(hexToBytes(data));
-      } else if (encoding === 'base64') {
-        // Use built-in base64 decoding
-        const binary = atob(data);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) {
-          bytes[i] = binary.charCodeAt(i);
-        }
-        return new BufferPolyfill(bytes);
-      } else {
-        // Default to UTF-8
-        return new BufferPolyfill(stringToBytes(data));
-      }
-    } else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
-      return new BufferPolyfill(data);
+// Add buffer to window object
+function setupBufferPolyfill() {
+  try {
+    // Skip if buffer already exists (e.g., in Node environment)
+    if (typeof window !== 'undefined' && !(window as any).Buffer) {
+      // Import the buffer module asynchronously
+      import('buffer').then(({ Buffer }) => {
+        // Add Buffer to the global scope
+        (window as any).Buffer = Buffer;
+        console.log('[Buffer Polyfill] Buffer successfully added to window object');
+      }).catch(error => {
+        console.error('[Buffer Polyfill] Failed to load buffer module:', error);
+      });
     }
-    return new BufferPolyfill(Uint8Array.from(data));
-  }
-
-  // Override toString to mimic Buffer.toString()
-  toString(encoding?: string): string {
-    if (encoding === 'hex') {
-      return bytesToHex(this);
-    } else if (encoding === 'base64') {
-      // Use built-in base64 encoding
-      const binary = Array.from(this)
-        .map(byte => String.fromCharCode(byte))
-        .join('');
-      return btoa(binary);
-    } else {
-      // Default to UTF-8
-      return bytesToString(this);
-    }
+  } catch (error) {
+    trackError(error as Error, 'medium', {
+      component: 'buffer-polyfill',
+      action: 'setup'
+    });
+    console.error('[Buffer Polyfill] Error setting up buffer polyfill:', error);
   }
 }
 
-// Attempt to provide a global Buffer polyfill if needed
-// This is wrapped in try-catch to prevent issues if Buffer is already defined
-// or if window/global is not available
-try {
-  if (typeof window !== 'undefined') {
-    // Browser environment
-    if (!window.Buffer) {
-      (window as any).Buffer = BufferPolyfill;
-    }
-  } else if (typeof global !== 'undefined') {
-    // Node-like environment
-    if (!global.Buffer) {
-      (global as any).Buffer = BufferPolyfill;
-    }
-  }
-} catch (e) {
-  console.warn('Failed to polyfill Buffer:', e);
-}
+// Setup polyfill immediately when this module is imported
+setupBufferPolyfill();
 
-export default BufferPolyfill;
+// Export the setup function in case it needs to be called again
+export default setupBufferPolyfill;

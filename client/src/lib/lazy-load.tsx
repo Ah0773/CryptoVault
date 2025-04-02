@@ -1,115 +1,134 @@
-import React, { lazy, ComponentType, Suspense } from 'react';
-import { CompactSkeleton, DefaultSkeleton } from '@/components/ui/suspense-boundary';
-import ErrorBoundary from '@/components/ui/error-boundary';
+/**
+ * Lazy Loading Module
+ * 
+ * This module provides utilities for lazy loading components and
+ * dynamically importing modules to improve performance.
+ */
+
+import { lazy, Suspense, ComponentType, ReactNode } from 'react';
+
+// Loading indicators or fallbacks
+const DEFAULT_LOADING_TEXT = 'Loading...';
 
 /**
- * Options for lazy loading components
+ * Generic interface for the lazy loading component
  */
-interface LazyLoadOptions {
-  /** Custom error fallback component */
-  errorFallback?: React.ReactNode;
-  /** Custom loading fallback component */
-  loadingFallback?: React.ReactNode;
-  /** Maximum number of retry attempts on load failure */
-  maxRetries?: number;
-  /** Delay in ms before showing loading state (prevents flickering) */
-  delayMs?: number;
-  /** Flag to use compact loading skeleton instead of default */
-  compact?: boolean;
-  /** Extra retry delay (increases with each retry) */
-  retryDelay?: number;
+interface LazyComponentProps {
+  fallback?: ReactNode;
 }
 
 /**
- * Delay rendering of a loading fallback to prevent UI flicker
+ * Create a lazy-loaded component with a custom fallback
  */
-function DelayedFallback({ 
-  children, 
-  delayMs 
-}: { 
-  children: React.ReactNode; 
-  delayMs: number;
-}) {
-  const [show, setShow] = React.useState(false);
+export function createLazyComponent<T extends ComponentType<any>>(
+  importFn: () => Promise<{ default: T }>,
+  fallback?: ReactNode
+): React.FC<React.ComponentProps<T> & LazyComponentProps> {
+  const LazyComponent = lazy(importFn);
   
-  React.useEffect(() => {
-    const timer = setTimeout(() => setShow(true), delayMs);
-    return () => clearTimeout(timer);
-  }, [delayMs]);
-  
-  return show ? <>{children}</> : null;
+  return (props: React.ComponentProps<T> & LazyComponentProps) => (
+    <Suspense fallback={props.fallback || fallback || <div>{DEFAULT_LOADING_TEXT}</div>}>
+      <LazyComponent {...props} />
+    </Suspense>
+  );
 }
 
 /**
- * Enhanced lazy loading utility that includes:
- * - Automatic retry on chunk load failures
- * - Error boundary wrapping
- * - Suspense with skeleton feedback
- * - Performance optimizations to prevent layout shifts
+ * Lazy load a component with a loading state
  */
 export function lazyLoad<T extends ComponentType<any>>(
-  factory: () => Promise<{ default: T }>,
-  options: LazyLoadOptions = {}
-) {
-  const {
-    errorFallback,
-    maxRetries = 2,
-    delayMs = 300,
-    compact = false,
-    retryDelay = 1000,
-  } = options;
-
-  // Loading fallback based on compact option
-  const loadingFallback = options.loadingFallback || (compact ? <CompactSkeleton /> : <DefaultSkeleton />);
-
-  // Create component with retry logic
-  const LazyComponent = lazy(() => {
-    let retryCount = 0;
-
-    const loadComponent = async (): Promise<{ default: T }> => {
-      try {
-        return await factory();
-      } catch (error) {
-        // If we've reached max retries, throw the error
-        if (retryCount >= maxRetries) {
-          console.error(`Failed to load component after ${maxRetries} retries`, error);
-          throw error;
-        }
-
-        // Exponential backoff for retries
-        const delay = retryDelay * Math.pow(2, retryCount);
-        retryCount++;
-        
-        console.warn(`Error loading component. Retrying (${retryCount}/${maxRetries}) in ${delay}ms...`);
-        
-        // Wait and retry
-        return new Promise((resolve) => {
-          setTimeout(() => resolve(loadComponent()), delay);
-        });
-      }
-    };
-
-    return loadComponent();
-  });
-
-  // Return wrapped component with proper error and suspense boundaries
-  function WrappedComponent(props: React.ComponentProps<T>) {
-    return (
-      <ErrorBoundary fallback={errorFallback}>
-        <Suspense fallback={
-          delayMs > 0 ? (
-            <DelayedFallback delayMs={delayMs}>
-              {loadingFallback}
-            </DelayedFallback>
-          ) : loadingFallback
-        }>
-          <LazyComponent {...props} />
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
-
-  return WrappedComponent;
+  importFn: () => Promise<{ default: T }>,
+  loadingNode: ReactNode = <div>{DEFAULT_LOADING_TEXT}</div>
+): React.FC<React.ComponentProps<T>> {
+  const LazyComponent = lazy(importFn);
+  
+  return (props: React.ComponentProps<T>) => (
+    <Suspense fallback={loadingNode}>
+      <LazyComponent {...props} />
+    </Suspense>
+  );
 }
 
-export default lazyLoad;
+/**
+ * Lazy load multiple components with a shared loading state
+ */
+export function lazyLoadGroup<T extends Record<string, ComponentType<any>>>(
+  importFns: { [K in keyof T]: () => Promise<{ default: T[K] }> },
+  loadingNode: ReactNode = <div>{DEFAULT_LOADING_TEXT}</div>
+): { [K in keyof T]: React.FC<React.ComponentProps<T[K]>> } {
+  const result = {} as { [K in keyof T]: React.FC<React.ComponentProps<T[K]>> };
+  
+  for (const key in importFns) {
+    const LazyComponent = lazy(importFns[key]);
+    
+    result[key] = (props: any) => (
+      <Suspense fallback={loadingNode}>
+        <LazyComponent {...props} />
+      </Suspense>
+    );
+  }
+  
+  return result;
+}
+
+/**
+ * Lazy load and execute a module function
+ */
+export async function lazyLoadModule<T>(
+  importFn: () => Promise<{ default: T }>,
+  onProgress?: (progress: number) => void
+): Promise<T> {
+  try {
+    // Simulate progress until the actual module is loaded
+    let progress = 0;
+    const progressInterval = setInterval(() => {
+      progress = Math.min(progress + 5, 90);
+      onProgress?.(progress);
+    }, 100);
+    
+    // Load the module
+    const module = await importFn();
+    
+    // Clear the progress interval and set to 100%
+    clearInterval(progressInterval);
+    onProgress?.(100);
+    
+    return module.default;
+  } catch (error) {
+    onProgress?.(0);
+    console.error('Failed to lazy load module:', error);
+    throw error;
+  }
+}
+
+/**
+ * Preload a component in the background
+ */
+export function preloadComponent<T extends ComponentType<any>>(
+  importFn: () => Promise<{ default: T }>
+): () => void {
+  let loaded = false;
+  let loadPromise: Promise<void> | null = null;
+  
+  return () => {
+    if (loaded || loadPromise) return;
+    
+    loadPromise = importFn()
+      .then(() => {
+        loaded = true;
+        loadPromise = null;
+      })
+      .catch(error => {
+        console.error('Failed to preload component:', error);
+        loadPromise = null;
+      });
+  };
+}
+
+export default {
+  createLazyComponent,
+  lazyLoad,
+  lazyLoadGroup,
+  lazyLoadModule,
+  preloadComponent
+};

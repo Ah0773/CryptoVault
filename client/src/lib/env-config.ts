@@ -1,92 +1,90 @@
 /**
  * Environment Configuration
  * 
- * This module validates and exports environment variables required by the application.
- * It provides early failure when critical variables are missing in production.
+ * This module centralizes access to environment variables and provides
+ * validation to ensure the application has the necessary configuration.
  */
 
-/**
- * Required environment variables for production environment
- */
-const REQUIRED_PROD_ENV_VARS = [
-  'VITE_WALLET_CONNECT_PROJECT_ID',
-  'VITE_APP_MODE'
-];
+// Define production environment check
+export const isProduction = process.env.NODE_ENV === 'production';
 
-/**
- * Environment validation result
- */
-interface EnvValidationResult {
-  isValid: boolean;
-  missingVars: string[];
-}
+// API Keys
+export const ALCHEMY_API_KEY = process.env.VITE_ALCHEMY_API_KEY || '';
+export const INFURA_API_KEY = process.env.VITE_INFURA_API_KEY || '';
+export const WALLET_CONNECT_PROJECT_ID = process.env.VITE_WALLET_CONNECT_PROJECT_ID || '';
+export const NFT_STORAGE_TOKEN = process.env.VITE_NFT_STORAGE_TOKEN || '';
 
-/**
- * App environment configuration 
- */
-export interface EnvConfig {
-  isProduction: boolean;
-  walletConnectProjectId: string;
-  ipfsGateway: string;
-  appMode: 'development' | 'production';
-  sentryDsn?: string;
-  logRocketAppId?: string;
-}
+// Contract addresses for NFT contracts across different chains
+export const CONTRACT_ADDRESSES = {
+  MoonVaultNFT: {
+    ethereum: process.env.VITE_MOONVAULT_NFT_ETH || '',
+    polygon: process.env.VITE_MOONVAULT_NFT_POLYGON || '',
+    bsc: process.env.VITE_MOONVAULT_NFT_BSC || '',
+    goerli: process.env.VITE_MOONVAULT_NFT_GOERLI || '',
+    mumbai: process.env.VITE_MOONVAULT_NFT_MUMBAI || '',
+    'bsc-testnet': process.env.VITE_MOONVAULT_NFT_BSC_TESTNET || '',
+  }
+};
 
-/**
- * Validates required environment variables
- * @returns Validation result with missing variables
- */
-export function validateEnv(): EnvValidationResult {
-  const missingVars: string[] = [];
+// Feature flags
+export const FEATURES = {
+  useRealIPFS: isProduction || process.env.VITE_USE_REAL_IPFS === 'true',
+  enableTestnets: !isProduction || process.env.VITE_ENABLE_TESTNETS === 'true',
+  enableFaucet: !isProduction || process.env.VITE_ENABLE_FAUCET === 'true',
+  enableENS: isProduction || process.env.VITE_ENABLE_ENS === 'true',
+  enableMultisig: isProduction && process.env.VITE_ENABLE_MULTISIG !== 'false',
+  disableAnalytics: !isProduction || process.env.VITE_DISABLE_ANALYTICS === 'true',
+};
+
+// Server endpoints
+export const API_BASE_URL = process.env.VITE_API_BASE_URL || '';
+export const IPFS_GATEWAY = process.env.VITE_IPFS_GATEWAY || 'https://ipfs.io/ipfs/';
+
+// Validate required environment variables in production
+export function validateEnvConfig(): { isValid: boolean; errors: string[] } {
+  if (!isProduction) {
+    return { isValid: true, errors: [] };
+  }
+
+  const errors: string[] = [];
+
+  // Check for required API keys in production
+  if (!ALCHEMY_API_KEY) {
+    errors.push('Missing VITE_ALCHEMY_API_KEY environment variable');
+  }
   
-  // Only validate in production mode
-  const isProd = import.meta.env.PROD || import.meta.env.VITE_APP_MODE === 'production';
-  
-  if (isProd) {
-    for (const envVar of REQUIRED_PROD_ENV_VARS) {
-      if (!import.meta.env[envVar]) {
-        missingVars.push(envVar);
-      }
+  if (!WALLET_CONNECT_PROJECT_ID) {
+    errors.push('Missing VITE_WALLET_CONNECT_PROJECT_ID environment variable');
+  }
+
+  if (!NFT_STORAGE_TOKEN && FEATURES.useRealIPFS) {
+    errors.push('Missing VITE_NFT_STORAGE_TOKEN environment variable (required for IPFS storage)');
+  }
+
+  // Check for required contract addresses in production
+  const mainnetNetworks = ['ethereum', 'polygon', 'bsc'];
+  for (const network of mainnetNetworks) {
+    if (!CONTRACT_ADDRESSES.MoonVaultNFT[network as keyof typeof CONTRACT_ADDRESSES.MoonVaultNFT]) {
+      errors.push(`Missing MoonVaultNFT contract address for ${network}`);
     }
   }
-  
+
   return {
-    isValid: missingVars.length === 0,
-    missingVars
+    isValid: errors.length === 0,
+    errors
   };
 }
 
-/**
- * Gets environment configuration for the application
- * @returns Environment configuration
- */
-export function getEnvConfig(): EnvConfig {
-  const isProduction = import.meta.env.PROD || import.meta.env.VITE_APP_MODE === 'production';
-  
-  return {
-    isProduction,
-    walletConnectProjectId: import.meta.env.VITE_WALLET_CONNECT_PROJECT_ID || '',
-    ipfsGateway: import.meta.env.VITE_IPFS_GATEWAY || 'https://ipfs.io/ipfs/',
-    appMode: (import.meta.env.VITE_APP_MODE as 'development' | 'production') || 'development',
-    sentryDsn: import.meta.env.VITE_SENTRY_DSN,
-    logRocketAppId: import.meta.env.VITE_LOGROCKET_APP_ID
-  };
-}
-
-/**
- * Environment configuration instance
- */
-export const envConfig = getEnvConfig();
-
-// Validate environment at startup
-const validation = validateEnv();
-if (!validation.isValid) {
-  console.error(`Missing required environment variables for production: ${validation.missingVars.join(', ')}`);
-  
-  // In production, show error in console and potentially alert admin
-  if (envConfig.isProduction) {
-    // You might want to report this to your monitoring service
-    throw new Error(`Application startup failed: Missing environment variables: ${validation.missingVars.join(', ')}`);
-  }
-}
+// Export a default object with all configuration
+export default {
+  isProduction,
+  ALCHEMY_API_KEY,
+  INFURA_API_KEY,
+  WALLET_CONNECT_PROJECT_ID,
+  NFT_STORAGE_TOKEN,
+  CONTRACT_ADDRESSES,
+  FEATURES,
+  API_BASE_URL,
+  IPFS_GATEWAY,
+  validateEnvConfig
+};

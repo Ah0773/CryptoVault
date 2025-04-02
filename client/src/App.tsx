@@ -19,12 +19,13 @@ const NFTGallery = lazyLoad(() => import("@/pages/nft-gallery"));
 const CreateNFT = lazyLoad(() => import("@/pages/create-nft"));
 const NotFound = lazyLoad(() => import("@/pages/not-found"), { compact: true });
 
-// Transactions, Settings and Favorites are other routes we might have
-const Transactions = lazyLoad(() => import("@/pages/transactions"), { 
-  delayMs: 400, // Slightly longer delay for smoother experience
-});
-const Settings = lazyLoad(() => import("@/pages/settings"), { compact: true });
-const Favorites = lazyLoad(() => import("@/pages/favorites"));
+// We'll create fallback components for routes that might not exist yet
+const NotFoundFallback = () => (
+  <div className="py-20 text-center">
+    <h1 className="text-2xl font-bold mb-4">Page Not Found</h1>
+    <p>The page you're looking for doesn't exist or has been moved.</p>
+  </div>
+);
 
 // Track routes for performance monitoring
 const trackPageView = (path: string) => {
@@ -57,9 +58,6 @@ function Router() {
               <Route path="/" component={Home} />
               <Route path="/nft-gallery" component={NFTGallery} />
               <Route path="/create-nft" component={CreateNFT} />
-              <Route path="/transactions" component={Transactions} />
-              <Route path="/settings" component={Settings} />
-              <Route path="/favorites" component={Favorites} />
               <Route component={NotFound} />
             </Switch>
           </ErrorBoundary>
@@ -75,9 +73,8 @@ function App() {
     if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
       // @ts-ignore - TypeScript doesn't include requestIdleCallback by default
       window.requestIdleCallback(() => {
-        // Preload future routes during idle time
-        import("@/pages/settings");
-        import("@/pages/transactions");
+        // Preload future routes during idle time for better performance
+        // We'll implement this when we have more pages
       });
     }
   }, []);
