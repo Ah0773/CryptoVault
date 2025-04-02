@@ -6,6 +6,7 @@ import NftCard from "@/components/nft-card";
 import StatCard from "@/components/stat-card";
 import TransactionTable from "@/components/transaction-table";
 import NftDetailModal from "@/components/nft-detail-modal";
+import PortfolioValue from "@/components/portfolio-value";
 import { useWallet } from "@/lib/wallet";
 import { Collection, NftWithCollection } from "@shared/schema";
 import { Button } from "@/components/ui/button";
@@ -133,6 +134,11 @@ export default function Home() {
                 </Select>
               </div>
             </div>
+          </div>
+
+          {/* Portfolio Value */}
+          <div className="mb-8">
+            <PortfolioValue />
           </div>
 
           {/* Stats Cards */}

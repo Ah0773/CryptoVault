@@ -8,11 +8,14 @@ import {
   Star, 
   Settings, 
   PlusCircle, 
-  Layers
+  Layers,
+  BarChart2,
+  Wallet
 } from "lucide-react";
 
 const navItems = [
   { name: "Dashboard", href: "/", icon: <Home className="w-4 h-4 mr-3" /> },
+  { name: "Portfolio", href: "/portfolio", icon: <BarChart2 className="w-4 h-4 mr-3" /> },
   { name: "NFT Gallery", href: "/nft-gallery", icon: <Layers className="w-4 h-4 mr-3" /> },
   { name: "Create NFT", href: "/create-nft", icon: <PlusCircle className="w-4 h-4 mr-3" /> },
   { name: "Transactions", href: "/transactions", icon: <History className="w-4 h-4 mr-3" /> },

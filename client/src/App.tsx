@@ -6,6 +6,7 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import NFTGallery from "@/pages/nft-gallery";
 import CreateNFT from "@/pages/create-nft";
+import Portfolio from "@/pages/portfolio";
 import { useState, useEffect } from "react";
 import { WalletProvider } from "@/lib/wallet";
 import Sidebar from "@/components/sidebar";
@@ -27,6 +28,7 @@ function Router() {
             <Route path="/" component={Home} />
             <Route path="/nft-gallery" component={NFTGallery} />
             <Route path="/create-nft" component={CreateNFT} />
+            <Route path="/portfolio" component={Portfolio} />
             <Route component={NotFound} />
           </Switch>
         </main>

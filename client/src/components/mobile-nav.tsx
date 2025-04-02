@@ -13,16 +13,17 @@ import {
   Settings,
   Menu,
   Moon,
-  Sun
+  Sun,
+  BarChart2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const navItems = [
   { name: "Dashboard", href: "/", icon: <Home className="w-4 h-4 mb-1" /> },
+  { name: "Portfolio", href: "/portfolio", icon: <BarChart2 className="w-4 h-4 mb-1" /> },
   { name: "NFT Gallery", href: "/nft-gallery", icon: <Layers className="w-4 h-4 mb-1" /> },
   { name: "Create NFT", href: "/create-nft", icon: <PlusCircle className="w-4 h-4 mb-1" /> },
   { name: "Transactions", href: "/transactions", icon: <History className="w-4 h-4 mb-1" /> },
-  { name: "Favorites", href: "/favorites", icon: <Star className="w-4 h-4 mb-1" /> },
 ];
 
 export function MobileNav() {
