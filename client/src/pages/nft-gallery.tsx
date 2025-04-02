@@ -486,6 +486,7 @@ export default function NFTGalleryPage() {
               </div>
             </>
           )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

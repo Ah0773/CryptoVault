@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import WalletConnector from "@/components/wallet-connector";
+import ImprovedWalletConnector from "@/components/improved-wallet-connector";
 import { useTheme } from "@/lib/theme-provider";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,7 @@ export default function Header() {
                 <Moon className="h-5 w-5" />
               )}
             </Button>
-            <WalletConnector />
+            <ImprovedWalletConnector />
           </div>
         </div>
       </div>
