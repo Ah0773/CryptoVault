@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, SendHorizontal, CheckCircle, XCircle, Search } from "lucide-react";
 import { 
   Dialog, 
   DialogContent, 
@@ -13,7 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { NftWithCollection } from "@shared/schema";
-import { validateAndResolveAddress, shortenAddress } from "@/lib/eth-utils";
+import ethUtils from "@/lib/eth-utils";
+const { validateAndResolveAddress, shortenAddress } = ethUtils;
 
 interface SendNftModalProps {
   nft: NftWithCollection;
@@ -105,7 +106,10 @@ export default function SendNftModal({ nft, open, onClose, onSend }: SendNftModa
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Send NFT</DialogTitle>
+          <DialogTitle className="flex items-center">
+            <SendHorizontal className="h-5 w-5 mr-2 text-primary" />
+            Send NFT
+          </DialogTitle>
           <DialogDescription>
             Send your NFT to another wallet address or ENS name
           </DialogDescription>
@@ -113,30 +117,40 @@ export default function SendNftModal({ nft, open, onClose, onSend }: SendNftModa
         
         <div className="grid gap-4 py-4">
           <div className="grid gap-2">
-            <Label htmlFor="recipient">Recipient Address or ENS Name</Label>
-            <Input
-              id="recipient"
-              placeholder="0x... or name.eth"
-              value={recipient}
-              onChange={(e) => handleRecipientChange(e.target.value)}
-              disabled={isSending}
-            />
+            <Label htmlFor="recipient" className="flex items-center">
+              Recipient Address or ENS Name
+            </Label>
+            <div className="relative">
+              <Input
+                id="recipient"
+                placeholder="0x... or name.eth"
+                value={recipient}
+                onChange={(e) => handleRecipientChange(e.target.value)}
+                disabled={isSending}
+                className="pl-9"
+              />
+              <div className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">
+                <Search className="h-4 w-4" />
+              </div>
+            </div>
             
             {isResolving && (
-              <div className="flex items-center text-sm text-gray-500">
+              <div className="flex items-center text-sm text-muted-foreground">
                 <Loader2 className="h-3 w-3 mr-2 animate-spin" />
                 Resolving address...
               </div>
             )}
             
             {resolvedAddress && !isResolving && (
-              <div className="text-sm text-green-600">
+              <div className="text-sm text-green-500 flex items-center">
+                <CheckCircle className="h-3.5 w-3.5 mr-2" />
                 Resolved: {shortenAddress(resolvedAddress)}
               </div>
             )}
             
             {error && (
-              <div className="text-sm text-red-500">
+              <div className="text-sm text-destructive flex items-center">
+                <XCircle className="h-3.5 w-3.5 mr-2" />
                 {error}
               </div>
             )}
@@ -144,14 +158,17 @@ export default function SendNftModal({ nft, open, onClose, onSend }: SendNftModa
           
           <div className="grid gap-2">
             <Label>NFT Details</Label>
-            <div className="flex items-center space-x-3 border rounded-md p-3">
+            <div className="glass-card flex items-center space-x-3 rounded-lg p-3">
               <div 
-                className="h-12 w-12 rounded-md bg-cover bg-center" 
+                className="h-14 w-14 rounded-md bg-cover bg-center border border-border/50 overflow-hidden"
                 style={{ backgroundImage: `url(${nft.imageUrl})` }}
               />
               <div>
-                <div className="font-semibold">{nft.name}</div>
-                <div className="text-sm text-gray-500">{nft.collection.name}</div>
+                <div className="font-medium text-sm">{nft.name}</div>
+                <div className="text-xs text-muted-foreground">{nft.collection.name}</div>
+                <div className="mt-1 text-xs bg-primary/10 rounded px-2 py-0.5 inline-block text-primary">
+                  Token ID: {nft.tokenId}
+                </div>
               </div>
             </div>
           </div>
@@ -162,19 +179,26 @@ export default function SendNftModal({ nft, open, onClose, onSend }: SendNftModa
             variant="outline" 
             onClick={onClose}
             disabled={isSending}
+            className="w-full sm:w-auto"
           >
             Cancel
           </Button>
           <Button 
             onClick={handleSend}
             disabled={!resolvedAddress || isSending || isResolving}
+            className="w-full sm:w-auto"
           >
             {isSending ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                 Sending...
               </>
-            ) : "Send NFT"}
+            ) : (
+              <>
+                <SendHorizontal className="h-4 w-4 mr-2" />
+                Send NFT
+              </>
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>

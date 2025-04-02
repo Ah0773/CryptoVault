@@ -8,6 +8,7 @@
 import { NFTMetadata } from './ipfs-service';
 import { bufferToString, bufferToBase64 } from './buffer-utils';
 import { trackError } from './monitoring';
+import { NftWithCollection } from '@shared/schema';
 
 // Constants
 const MAX_METADATA_CACHE_SIZE = 100;
@@ -249,6 +250,79 @@ export function getContrastColor(hexColor: string): '#ffffff' | '#000000' {
   return (yiq >= 128) ? '#000000' : '#ffffff';
 }
 
+/**
+ * Format a timestamp as a relative time string (e.g., "2 hours ago")
+ */
+export function formatRelativeTime(timestamp: string | number | Date): string {
+  if (!timestamp) return 'Unknown';
+  
+  const date = typeof timestamp === 'object' 
+    ? timestamp 
+    : new Date(timestamp);
+  
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffSec = Math.floor(diffMs / 1000);
+  const diffMin = Math.floor(diffSec / 60);
+  const diffHour = Math.floor(diffMin / 60);
+  const diffDay = Math.floor(diffHour / 24);
+  const diffMonth = Math.floor(diffDay / 30);
+  const diffYear = Math.floor(diffDay / 365);
+  
+  if (diffSec < 60) {
+    return 'Just now';
+  } else if (diffMin < 60) {
+    return `${diffMin} ${diffMin === 1 ? 'minute' : 'minutes'} ago`;
+  } else if (diffHour < 24) {
+    return `${diffHour} ${diffHour === 1 ? 'hour' : 'hours'} ago`;
+  } else if (diffDay < 30) {
+    return `${diffDay} ${diffDay === 1 ? 'day' : 'days'} ago`;
+  } else if (diffMonth < 12) {
+    return `${diffMonth} ${diffMonth === 1 ? 'month' : 'months'} ago`;
+  } else {
+    return `${diffYear} ${diffYear === 1 ? 'year' : 'years'} ago`;
+  }
+}
+
+/**
+ * Format a short version of an Ethereum address
+ */
+export function formatShortAddress(address: string): string {
+  if (!address || address.length < 10) return address || '';
+  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
+/**
+ * Get attributes from NFT metadata or empty array if none exist
+ */
+export function getNftAttributes(nft: NftWithCollection): { trait_type: string; value: string; rarity?: string }[] {
+  try {
+    if (!nft || !nft.metadata) return [];
+    
+    // Try to parse metadata if it's a string
+    const metadata = typeof nft.metadata === 'string' 
+      ? JSON.parse(nft.metadata)
+      : nft.metadata;
+    
+    // Check if attributes exist and are an array
+    if (!metadata || !metadata.attributes || !Array.isArray(metadata.attributes)) {
+      return [];
+    }
+    
+    // Normalize attribute format
+    return metadata.attributes.map((attr: any) => ({
+      trait_type: attr.trait_type || attr.name || 'Property',
+      value: String(attr.value || ''),
+      rarity: attr.rarity || attr.rarity_percentage 
+        ? `${attr.rarity || attr.rarity_percentage}%`
+        : undefined
+    }));
+  } catch (error) {
+    console.error('Error parsing NFT attributes:', error);
+    return [];
+  }
+}
+
 export default {
   bufferToDataUrl,
   getPlaceholderImage,
@@ -262,5 +336,8 @@ export default {
   isMediaFile,
   getMediaType,
   stringToColor,
-  getContrastColor
+  getContrastColor,
+  formatRelativeTime,
+  formatShortAddress,
+  getNftAttributes
 };

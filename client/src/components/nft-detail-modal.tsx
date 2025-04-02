@@ -3,7 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { NftWithCollection } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
-import { getNftAttributes, formatRelativeTime, formatShortAddress } from "@/lib/nft-data";
+import nftData from "@/lib/nft-data";
+const { getNftAttributes, formatRelativeTime, formatShortAddress } = nftData;
 import { useWallet } from "@/lib/wallet";
 import { Skeleton } from "@/components/ui/skeleton";
 import SendNftModal from "./send-nft-modal";

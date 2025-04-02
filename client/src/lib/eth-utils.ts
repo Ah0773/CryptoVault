@@ -4,6 +4,7 @@
  * This module provides utility functions for working with Ethereum and other EVM chains.
  */
 
+import * as ethers from 'ethers';
 import { 
   JsonRpcProvider, Wallet, Contract, Interface, 
   verifyMessage as ethVerifyMessage, formatUnits, parseUnits, isAddress,
@@ -40,6 +41,13 @@ export function formatAddress(address: string, chars = 4): string {
   }
   
   return `${address.substring(0, chars + 2)}...${address.substring(address.length - chars)}`;
+}
+
+/**
+ * Shorten address for display (alias of formatAddress for compatibility)
+ */
+export function shortenAddress(address: string, chars = 4): string {
+  return formatAddress(address, chars);
 }
 
 /**
@@ -168,6 +176,31 @@ export async function resolveEns(
 }
 
 /**
+ * Validate an address or resolve an ENS name to an address
+ * @param addressOrEns Ethereum address or ENS name
+ * @returns Resolved Ethereum address or null if invalid
+ */
+export async function validateAndResolveAddress(addressOrEns: string): Promise<string | null> {
+  try {
+    // Direct validation if it looks like an address
+    if (addressOrEns && addressOrEns.startsWith('0x') && addressOrEns.length === 42) {
+      return isValidAddress(addressOrEns) ? addressOrEns : null;
+    }
+    
+    // For ENS names or potential addresses, try to get a provider
+    const provider = await createProvider('ethereum');
+    
+    // Try to resolve name to address (returns address for both ENS names and valid addresses)
+    const resolved = await provider.resolveName(addressOrEns);
+    
+    return resolved;
+  } catch (error) {
+    console.error('Error validating/resolving address:', error);
+    return null;
+  }
+}
+
+/**
  * Sign a message with a wallet
  */
 export async function signMessage(
@@ -272,6 +305,7 @@ export async function waitForTransaction(
 export default {
   createProvider,
   formatAddress,
+  shortenAddress,
   isValidAddress,
   getGasPriceWithBuffer,
   formatWeiToEth,
@@ -279,6 +313,7 @@ export default {
   encodeFunction,
   decodeResult,
   resolveEns,
+  validateAndResolveAddress,
   signMessage,
   verifyMessage,
   estimateGas,
