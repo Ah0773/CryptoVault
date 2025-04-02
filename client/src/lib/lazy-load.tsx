@@ -5,7 +5,7 @@
  * dynamically importing modules to improve performance.
  */
 
-import { lazy, Suspense, ComponentType, ReactNode } from 'react';
+import React, { lazy, Suspense, ComponentType, ReactNode } from 'react';
 
 // Loading indicators or fallbacks
 const DEFAULT_LOADING_TEXT = 'Loading...';
@@ -34,13 +34,34 @@ export function createLazyComponent<T extends ComponentType<any>>(
 }
 
 /**
+ * Options for lazy loading components
+ */
+export interface LazyLoadOptions {
+  /** Show a compact/minimal loading indicator */
+  compact?: boolean;
+  /** Custom loading node to show while component is loading */
+  loadingNode?: ReactNode;
+}
+
+/**
  * Lazy load a component with a loading state
  */
 export function lazyLoad<T extends ComponentType<any>>(
   importFn: () => Promise<{ default: T }>,
-  loadingNode: ReactNode = <div>{DEFAULT_LOADING_TEXT}</div>
+  options?: LazyLoadOptions | ReactNode
 ): React.FC<React.ComponentProps<T>> {
   const LazyComponent = lazy(importFn);
+  
+  // Handle the case where options is a ReactNode for backward compatibility
+  let loadingNode: ReactNode;
+  if (options && React.isValidElement(options)) {
+    loadingNode = options;
+  } else {
+    const opts = options as LazyLoadOptions || {};
+    loadingNode = opts.loadingNode || 
+      (opts.compact ? <span className="text-xs text-muted-foreground">{DEFAULT_LOADING_TEXT}</span> 
+      : <div className="p-2">{DEFAULT_LOADING_TEXT}</div>);
+  }
   
   return (props: React.ComponentProps<T>) => (
     <Suspense fallback={loadingNode}>

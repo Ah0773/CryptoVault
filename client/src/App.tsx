@@ -8,12 +8,12 @@ import { WebSocketProvider } from "@/components/websocket-provider";
 import { ThemeProvider } from "@/lib/theme-provider";
 import ErrorBoundary from "@/components/ui/error-boundary";
 import { lazyLoad } from "@/lib/lazy-load";
+import { CookieConsent } from "@/components/cookie-consent";
 
 // Lazy-loaded components with code splitting
-const Sidebar = lazyLoad(() => import("@/components/sidebar"), { compact: true });
-const MobileNav = lazyLoad(() => import("@/components/mobile-nav"), { compact: true });
-const Footer = lazyLoad(() => import("@/components/footer"), { compact: true });
-const CookieConsent = lazyLoad(() => import("@/components/cookie-consent"), { compact: true });
+const Sidebar = lazyLoad(() => import("@/components/sidebar"));
+const MobileNav = lazyLoad(() => import("@/components/mobile-nav"));
+const Footer = lazyLoad(() => import("@/components/footer"));
 
 // Lazy-loaded pages
 const Home = lazyLoad(() => import("@/pages/home"));
