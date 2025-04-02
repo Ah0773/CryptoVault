@@ -12,11 +12,14 @@ interface WebSocketContextType {
 
 // Create context with default values
 const WebSocketContext = createContext<WebSocketContextType>({
-  status: 'closed',
+  status: 'disconnected',
   lastMessage: null,
   connected: false,
   sendMessage: () => false,
 });
+
+const WS_RECONNECT_DELAY = 2000; // 2 seconds
+const WS_MAX_RETRIES = 3;
 
 // Custom hook to access the WebSocket context
 export const useWebSocketContext = () => useContext(WebSocketContext);
@@ -29,7 +32,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
   const toast = useToast();
   const hasShownConnectionMessage = useRef(false);
   const notificationCount = useRef(0);
-  
+
   // Initialize WebSocket connection with improved reliability
   const { status, lastMessage, sendMessage } = useWebSocket({
     onOpen: () => {
@@ -73,13 +76,13 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     autoConnect: true,
     debug: false,             // Set to true for detailed WebSocket logging
   });
-  
+
   // Process incoming WebSocket messages
   useEffect(() => {
     if (!lastMessage) return;
-    
+
     const { type } = lastMessage;
-    
+
     // Handle different message types
     switch (type) {
       case 'nft_minted':
@@ -89,7 +92,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
           variant: "default",
         });
         break;
-        
+
       case 'transaction_completed':
         toast.toast({
           title: "Transaction Completed",
@@ -97,7 +100,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
           variant: "default",
         });
         break;
-        
+
       case 'notification':
         toast.toast({
           title: lastMessage.title || "Notification",
@@ -105,16 +108,16 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
           variant: lastMessage.variant || "default",
         });
         break;
-        
+
       case 'pong':
         // Connection is alive, no visible notification needed
         break;
-      
+
       case 'connected':
         // Server sent a connected message, just log it
         console.log('Connected to WebSocket server:', lastMessage.message);
         break;
-        
+
       default:
         // For unhandled message types, log to console if it's not a system message
         if (!['ping', 'pong', 'system'].includes(type)) {
@@ -122,17 +125,17 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
         }
     }
   }, [lastMessage, toast]);
-  
+
   // Calculate if connected based on status
   const connected = status === 'open';
-  
+
   // Reset notification count when connection status changes to open
   useEffect(() => {
     if (status === 'open') {
       notificationCount.current = 0;
     }
   }, [status]);
-  
+
   // Provide context value to children
   return (
     <WebSocketContext.Provider value={{ status, lastMessage, connected, sendMessage }}>

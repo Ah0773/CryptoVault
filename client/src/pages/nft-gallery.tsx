@@ -419,7 +419,8 @@ export default function NFTGalleryPage() {
       
       {/* NFT Detail Modal */}
       <Dialog open={isDetailModalOpen} onOpenChange={setIsDetailModalOpen}>
-        <DialogContent className="sm:max-w-[600px]">
+        <DialogContent className="sm:max-w-[600px]" aria-describedby="nft-details">
+          <div id="nft-details">
           {selectedNFT && (
             <>
               <DialogHeader>

@@ -6,6 +6,7 @@
  */
 import { ethers } from 'ethers';
 import MoonVaultNFTArtifact from '../contracts/MoonVaultNFT.json';
+import { Buffer } from './buffer-polyfill';
 import { NetworkName, getProvider } from './chain-config';
 import { toIPFSUri } from './ipfs-service';
 

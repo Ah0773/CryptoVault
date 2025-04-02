@@ -4,7 +4,7 @@
  */
 
 // Import our browser-compatible buffer utility functions
-import { stringToBytes, bytesToString, hexToBytes, bytesToHex } from './buffer-utils';
+import { hexToBytes, bytesToHex } from './buffer-utils';
 
 // Create a simplified Buffer-like class that wraps Uint8Array
 class BufferPolyfill extends Uint8Array {
@@ -23,7 +23,7 @@ class BufferPolyfill extends Uint8Array {
         return new BufferPolyfill(bytes);
       } else {
         // Default to UTF-8
-        return new BufferPolyfill(stringToBytes(data));
+        return new BufferPolyfill(new TextEncoder().encode(data));
       }
     } else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
       return new BufferPolyfill(data);
@@ -43,7 +43,7 @@ class BufferPolyfill extends Uint8Array {
       return btoa(binary);
     } else {
       // Default to UTF-8
-      return bytesToString(this);
+      return new TextDecoder().decode(this);
     }
   }
 }
