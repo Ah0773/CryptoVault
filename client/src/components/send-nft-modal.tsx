@@ -105,7 +105,7 @@ export default function SendNftModal({ nft, open, onClose, onSend }: SendNftModa
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle className="text-xl font-bold">Send NFT</DialogTitle>
+          <DialogTitle>Send NFT</DialogTitle>
           <DialogDescription>
             Send your NFT to another wallet address or ENS name
           </DialogDescription>
@@ -120,24 +120,23 @@ export default function SendNftModal({ nft, open, onClose, onSend }: SendNftModa
               value={recipient}
               onChange={(e) => handleRecipientChange(e.target.value)}
               disabled={isSending}
-              className="border-border/50 focus:border-primary"
             />
             
             {isResolving && (
-              <div className="flex items-center text-sm text-muted-foreground">
+              <div className="flex items-center text-sm text-gray-500">
                 <Loader2 className="h-3 w-3 mr-2 animate-spin" />
                 Resolving address...
               </div>
             )}
             
             {resolvedAddress && !isResolving && (
-              <div className="text-sm text-green-500">
+              <div className="text-sm text-green-600">
                 Resolved: {shortenAddress(resolvedAddress)}
               </div>
             )}
             
             {error && (
-              <div className="text-sm text-destructive">
+              <div className="text-sm text-red-500">
                 {error}
               </div>
             )}
@@ -145,14 +144,14 @@ export default function SendNftModal({ nft, open, onClose, onSend }: SendNftModa
           
           <div className="grid gap-2">
             <Label>NFT Details</Label>
-            <div className="flex items-center space-x-3 glass-card rounded-md p-3">
+            <div className="flex items-center space-x-3 border rounded-md p-3">
               <div 
-                className="h-12 w-12 rounded-md bg-cover bg-center border border-border/50" 
+                className="h-12 w-12 rounded-md bg-cover bg-center" 
                 style={{ backgroundImage: `url(${nft.imageUrl})` }}
               />
               <div>
                 <div className="font-semibold">{nft.name}</div>
-                <div className="text-sm text-muted-foreground">{nft.collection.name}</div>
+                <div className="text-sm text-gray-500">{nft.collection.name}</div>
               </div>
             </div>
           </div>

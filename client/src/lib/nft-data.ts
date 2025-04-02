@@ -61,48 +61,19 @@ export function formatShortAddress(address: string): string {
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
 }
 
-// Interface to describe the NFT metadata structure
-interface NftMetadata {
-  attributes?: Array<{
-    trait_type?: string;
-    name?: string;
-    value?: string | number;
-    rarity?: string;
-    rarity_percentage?: string | number;
-    [key: string]: any;
-  }>;
-  [key: string]: any;
-}
-
-// Get metadata attributes with proper normalization
+// Get metadata attributes with fallback
 export function getNftAttributes(nft: NftWithCollection): Array<{
   trait_type: string;
   value: string;
   rarity?: string;
 }> {
-  try {
-    if (!nft.metadata) return [];
-    
-    // Parse metadata if it's a string
-    const metadata: NftMetadata = typeof nft.metadata === 'string' 
-      ? JSON.parse(nft.metadata)
-      : (nft.metadata as NftMetadata);
-    
-    // Check if attributes exist and are an array
-    if (!metadata || !metadata.attributes || !Array.isArray(metadata.attributes)) {
-      return [];
-    }
-    
-    // Normalize attribute format to handle inconsistencies across platforms
-    return metadata.attributes.map(attr => ({
-      trait_type: attr.trait_type || attr.name || 'Property',
-      value: String(attr.value || ''),
-      rarity: attr.rarity || attr.rarity_percentage 
-        ? `${attr.rarity || attr.rarity_percentage}%`
-        : undefined
-    }));
-  } catch (error) {
-    console.error('Error parsing NFT attributes:', error);
+  if (!nft.metadata || !nft.metadata.attributes) {
     return [];
   }
+  
+  return nft.metadata.attributes as Array<{
+    trait_type: string;
+    value: string;
+    rarity?: string;
+  }>;
 }
