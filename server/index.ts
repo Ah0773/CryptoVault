@@ -1,46 +1,15 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
-import securityModule, { isProduction } from "./security"; 
-import { configureStaticAssets } from "./cdn-config";
-import path from "path";
 
 const app = express();
+app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
 
-// Apply security middleware
-app.use(securityModule.helmet);  // Apply Helmet security headers
-app.use(securityModule.cors);     // Apply CORS protection
-app.use(securityModule.hpp());    // Prevent HTTP Parameter Pollution
-app.use(securityModule.sanitizeRequestParams); // Sanitize request parameters
-app.use(securityModule.securityHeaders); // Additional security headers
-
-// Body parsing middleware
-app.use(express.json({ limit: '10mb' })); // Limit JSON body size
-app.use(express.urlencoded({ extended: false, limit: '10mb' }));
-
-// Configure static assets
-const moduleUrl = new URL(import.meta.url);
-const moduleDir = path.dirname(moduleUrl.pathname);
-const publicDir = path.join(moduleDir, 'public');
-
-// Always serve static files from the public directory
-app.use(express.static(publicDir));
-
-// In production, use the CDN config
-if (isProduction) {
-  configureStaticAssets(app, publicDir);
-}
-
-// Request logging middleware
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
   let capturedJsonResponse: Record<string, any> | undefined = undefined;
-
-  // Skip logging for static assets
-  if (!path.startsWith("/api") && path.match(/\.(js|css|png|jpg|jpeg|gif|svg|woff|woff2|ttf|eot)$/)) {
-    return next();
-  }
 
   const originalResJson = res.json;
   res.json = function (bodyJson, ...args) {
@@ -52,20 +21,7 @@ app.use((req, res, next) => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      
-      // In production, only log errors or minimal information
-      if (isProduction) {
-        if (res.statusCode >= 400) {
-          // Log errors with details
-          if (capturedJsonResponse) {
-            logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
-          }
-        } else {
-          // Just log the API call without response details
-          logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-        }
-      } else if (capturedJsonResponse) {
-        // In development, log full responses
+      if (capturedJsonResponse) {
         logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
       }
 

@@ -5,114 +5,12 @@ import { insertNftSchema, insertTransactionSchema, insertUserSchema } from "@sha
 import { z } from "zod";
 import { upload, handleIPFSUpload, handleMetadataUpload } from "./ipfs";
 import { WebSocketServer, WebSocket } from 'ws';
-import rateLimit from 'express-rate-limit';
-import NodeCache from 'node-cache';
-import dotenv from 'dotenv';
-import securityModule, { isProduction } from "./security";
-import validators from "./validators";
-import cdnConfig from "./cdn-config";
-import path from "path";
-import fs from "fs";
-
-// Load environment variables
-dotenv.config();
-
-// Setup API cache
-const apiCache = new NodeCache({
-  stdTTL: parseInt(process.env.CACHE_TTL || '3600', 10), // Default 1 hour TTL
-  checkperiod: 120, // Check for expired entries every 2 minutes
-  useClones: false // Store references, not clones
-});
-
-// Function to clear related cache entries after data mutations
-function clearRelatedCaches(patterns: string[]) {
-  const keys = apiCache.keys();
-  const keysToClear: string[] = [];
-  
-  patterns.forEach(pattern => {
-    keys.forEach(key => {
-      if (key.includes(pattern)) {
-        keysToClear.push(key);
-      }
-    });
-  });
-  
-  if (keysToClear.length > 0) {
-    console.log(`Clearing ${keysToClear.length} cache entries matching patterns: ${patterns.join(', ')}`);
-    apiCache.del(keysToClear);
-  }
-}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // All routes should be prefixed with /api
   
-  // Create rate limiters
-  const standardLimiter = rateLimit({
-    windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '60000', 10), // Default 1 minute
-    max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '100', 10), // Default 100 requests per minute
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-      status: 429,
-      message: "Too many requests, please try again later."
-    }
-  });
-  
-  // More strict limiter for IPFS and minting operations
-  const ipfsLimiter = rateLimit({
-    windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS || '60000', 10), // Default 1 minute
-    max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '100', 10) / 4, // More strict - 25 requests per minute
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-      status: 429,
-      message: "Too many upload requests, please try again later."
-    }
-  });
-  
-  // Apply rate limiting to all API routes
-  app.use('/api/', standardLimiter);
-  
-  // Apply more strict rate limiting to IPFS endpoints
-  app.use('/api/ipfs/', ipfsLimiter);
-  app.use('/api/nft', ipfsLimiter);
-  
-  // Cache middleware
-  const cacheMiddleware = (duration: number) => {
-    return (req: any, res: any, next: any) => {
-      // Skip caching for non-GET requests
-      if (req.method !== 'GET') {
-        return next();
-      }
-      
-      const key = `__express__${req.originalUrl || req.url}`;
-      const cachedBody = apiCache.get(key);
-      
-      if (cachedBody) {
-        res.send(cachedBody);
-        return;
-      }
-      
-      // Store the original send function
-      const originalSend = res.send;
-      
-      // Override the send function
-      res.send = function(body: any) {
-        // Only cache successful responses
-        if (res.statusCode < 400) {
-          apiCache.set(key, body, duration);
-        }
-        
-        // Call the original send function
-        return originalSend.call(this, body);
-      };
-      
-      next();
-    };
-  };
-  
   // Get current user (based on wallet address)
-  app.get("/api/user/:walletAddress", cacheMiddleware(300), async (req, res) => {
+  app.get("/api/user/:walletAddress", async (req, res) => {
     const walletAddress = req.params.walletAddress;
     const user = await storage.getUserByWalletAddress(walletAddress);
     
@@ -161,28 +59,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ 
-          status: 'error',
-          message: "Invalid input data", 
-          errors: error.errors 
-        });
+        return res.status(400).json({ message: "Invalid input data", errors: error.errors });
       }
-      console.error('Error connecting wallet:', error);
-      return res.status(500).json({ 
-        status: 'error',
-        message: "Server error processing wallet connection" 
-      });
+      return res.status(500).json({ message: "Server error" });
     }
   });
   
   // Get collections
-  app.get("/api/collections", cacheMiddleware(600), async (_req, res) => {
+  app.get("/api/collections", async (_req, res) => {
     const collections = await storage.getCollections();
     return res.json(collections);
   });
   
   // Get NFTs owned by user
-  app.get("/api/nfts/:userId", cacheMiddleware(120), async (req, res) => {
+  app.get("/api/nfts/:userId", async (req, res) => {
     const userId = parseInt(req.params.userId);
     
     if (isNaN(userId)) {
@@ -194,7 +84,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Get NFT details
-  app.get("/api/nft/:id", cacheMiddleware(300), async (req, res) => {
+  app.get("/api/nft/:id", async (req, res) => {
     const id = parseInt(req.params.id);
     
     if (isNaN(id)) {
@@ -211,7 +101,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Get transactions for a user
-  app.get("/api/transactions/:userId", cacheMiddleware(120), async (req, res) => {
+  app.get("/api/transactions/:userId", async (req, res) => {
     const userId = parseInt(req.params.userId);
     
     if (isNaN(userId)) {
@@ -223,7 +113,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Get transactions for a specific NFT
-  app.get("/api/nft/:id/transactions", cacheMiddleware(120), async (req, res) => {
+  app.get("/api/nft/:id/transactions", async (req, res) => {
     const id = parseInt(req.params.id);
     
     if (isNaN(id)) {
@@ -239,35 +129,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const transaction = insertTransactionSchema.parse(req.body);
       const result = await storage.createTransaction(transaction);
-      
-      // Find the related users from the transaction addresses
-      const fromUser = await storage.getUserByWalletAddress(transaction.fromAddress);
-      const toUser = await storage.getUserByWalletAddress(transaction.toAddress);
-      
-      // Clear caches that might contain now-outdated data
-      const cachesToClear = [
-        `/api/nft/${transaction.nftId}`,
-        `/api/nft/${transaction.nftId}/transactions`
-      ];
-      
-      // Add user-specific cache keys if users were found
-      if (fromUser) {
-        cachesToClear.push(
-          `/api/transactions/${fromUser.id}`,
-          `/api/nfts/${fromUser.id}`,
-          `/api/user/${fromUser.id}/stats`
-        );
-      }
-      
-      if (toUser) {
-        cachesToClear.push(
-          `/api/transactions/${toUser.id}`,
-          `/api/nfts/${toUser.id}`,
-          `/api/user/${toUser.id}/stats`
-        );
-      }
-      
-      clearRelatedCaches(cachesToClear);
       
       // Notify connected clients about the new transaction
       if ((global as any).broadcastToClients) {
@@ -304,7 +165,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Get user stats
-  app.get("/api/user/:userId/stats", cacheMiddleware(60), async (req, res) => {
+  app.get("/api/user/:userId/stats", async (req, res) => {
     const userId = parseInt(req.params.userId);
     
     if (isNaN(userId)) {
@@ -344,71 +205,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // IPFS metadata upload endpoint
   app.post("/api/ipfs/metadata", handleMetadataUpload);
   
-  // Helper function to get legal documents
-  const getLegalDocument = async (docPath: string): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const fullPath = path.join(process.cwd(), docPath);
-      fs.readFile(fullPath, 'utf8', (err, data) => {
-        if (err) {
-          console.error(`Error reading legal document at ${fullPath}:`, err);
-          reject(err);
-          return;
-        }
-        resolve(data);
-      });
-    });
-  };
-  
-  // Legal document route
-  app.get("/api/legal/:document", cacheMiddleware(3600), async (req, res) => {
-    try {
-      const documentId = req.params.document;
-      
-      // Map document IDs to file paths
-      const documentPaths: Record<string, string> = {
-        'terms-of-service': 'docs/legal/TERMS_OF_SERVICE.md',
-        'privacy-policy': 'docs/legal/PRIVACY_POLICY.md',
-        'blockchain-disclaimer': 'docs/legal/BLOCKCHAIN_DISCLAIMER.md',
-        'regulatory-compliance': 'docs/legal/REGULATORY_COMPLIANCE.md',
-        'compliance-summary': 'docs/legal/COMPLIANCE_SUMMARY.md'
-      };
-      
-      // Check if the requested document exists
-      if (!documentPaths[documentId]) {
-        return res.status(404).json({
-          status: 'error',
-          message: 'Legal document not found'
-        });
-      }
-      
-      // Get the document content
-      const documentContent = await getLegalDocument(documentPaths[documentId]);
-      
-      // Send the document as plain text
-      res.setHeader('Content-Type', 'text/plain');
-      res.send(documentContent);
-      
-    } catch (error) {
-      console.error('Error serving legal document:', error);
-      res.status(500).json({
-        status: 'error',
-        message: 'Failed to retrieve legal document'
-      });
-    }
-  });
-  
   // Create NFT
   app.post("/api/nft", async (req, res) => {
     try {
       const nft = insertNftSchema.parse(req.body);
       const result = await storage.createNft(nft);
-      
-      // Clear caches that might contain now-outdated data
-      clearRelatedCaches([
-        '/api/collections',
-        `/api/nfts/${nft.ownerId}`,
-        `/api/user/${nft.ownerId}/stats`
-      ]);
       
       // Notify connected clients about the new NFT
       if ((global as any).broadcastToClients) {
@@ -416,8 +217,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           type: 'nft_minted',
           nftId: result.id,
           nftName: result.name,
-          collectionId: nft.collectionId,
-          ownerId: nft.ownerId,
+          user: 'User',  // In a real app, we'd include the actual username
           timestamp: new Date().toISOString()
         });
       }

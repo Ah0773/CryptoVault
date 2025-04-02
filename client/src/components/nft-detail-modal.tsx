@@ -3,18 +3,19 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { NftWithCollection } from "@shared/schema";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
+import { getNftAttributes, formatRelativeTime, formatShortAddress } from "@/lib/nft-data";
 import { useWallet } from "@/lib/wallet";
 import { Skeleton } from "@/components/ui/skeleton";
 import SendNftModal from "./send-nft-modal";
 import { 
-  Heart, 
-  Share2, 
   Link, 
   Globe, 
   FileJson, 
+  Heart, 
+  Share2, 
   TrendingUp, 
-  SendHorizontal,
-  Tag
+  Tag, 
+  SendHorizontal 
 } from "lucide-react";
 
 interface NftAttributeType {
@@ -46,33 +47,7 @@ export default function NftDetailModal({ nft, open, onClose }: NftDetailModalPro
     : 'Unknown';
   
   // Get attributes from metadata
-  const attributes = (() => {
-    try {
-      if (!nft || !nft.metadata) return [];
-      
-      // Try to parse metadata if it's a string
-      const metadata = typeof nft.metadata === 'string' 
-        ? JSON.parse(nft.metadata)
-        : nft.metadata;
-      
-      // Check if attributes exist and are an array
-      if (!metadata || !metadata.attributes || !Array.isArray(metadata.attributes)) {
-        return [];
-      }
-      
-      // Normalize attribute format
-      return metadata.attributes.map((attr) => ({
-        trait_type: attr.trait_type || attr.name || 'Property',
-        value: String(attr.value || ''),
-        rarity: attr.rarity || attr.rarity_percentage 
-          ? `${attr.rarity || attr.rarity_percentage}%`
-          : undefined
-      }));
-    } catch (error) {
-      console.error('Error parsing NFT attributes:', error);
-      return [];
-    }
-  })();
+  const attributes = getNftAttributes(nft);
   
   return (
     <div>

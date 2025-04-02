@@ -1,399 +1,166 @@
 /**
- * Contract Service
+ * Contract interaction service for NFT minting and management
  * 
- * This module provides utilities for interacting with smart contracts,
- * including loading contract ABIs, creating contract instances, and
- * handling contract transactions.
+ * This service handles interaction with the MoonVaultNFT smart contract
+ * on supported networks (Ethereum, Polygon, BSC).
  */
+import { ethers } from 'ethers';
+import MoonVaultNFTArtifact from '../contracts/MoonVaultNFT.json';
+import { NetworkName, getProvider } from './chain-config';
+import { toIPFSUri } from './ipfs-service';
 
-import { 
-  Contract, Interface, Signer, JsonRpcProvider,
-  TransactionResponse, TransactionReceipt, LogDescription
-} from 'ethers';
-import type { Provider, EventLog, Log } from 'ethers';
-import { NetworkKey, getNetworkByKey, getContractAddress } from './chain-config';
-import { createProvider, estimateGas, waitForTransaction } from './eth-utils';
-import { trackError, trackTransaction } from './monitoring';
+// Contract addresses for mainnet
+// These should be updated after actual deployment
+const CONTRACT_ADDRESSES: Record<NetworkName, string> = {
+  'ethereum': '0x0000000000000000000000000000000000000000',
+  'polygon': '0x0000000000000000000000000000000000000000',
+  'bsc': '0x66fc29Ab9A3A1ce4A7bFb9c1364Dac92E97fe554'
+};
 
-// MoonVaultNFT ABI
-// This is a minimal ABI for the MoonVaultNFT contract - in reality, you'd load this from a JSON file
-const MoonVaultNFTABI = [
-  // View functions
-  "function name() view returns (string)",
-  "function symbol() view returns (string)",
-  "function tokenURI(uint256 tokenId) view returns (string)",
-  "function balanceOf(address owner) view returns (uint256)",
-  "function ownerOf(uint256 tokenId) view returns (address)",
-  "function getApproved(uint256 tokenId) view returns (address)",
-  "function isApprovedForAll(address owner, address operator) view returns (bool)",
-  "function totalSupply() view returns (uint256)",
-  "function royaltyInfo(uint256 tokenId, uint256 salePrice) view returns (address receiver, uint256 royaltyAmount)",
-  
-  // Transaction functions
-  "function mint(address to, string memory tokenURI) returns (uint256)",
-  "function mintBatch(address to, string[] memory tokenURIs) returns (uint256[] memory)",
-  "function approve(address to, uint256 tokenId)",
-  "function setApprovalForAll(address operator, bool approved)",
-  "function transferFrom(address from, address to, uint256 tokenId)",
-  "function safeTransferFrom(address from, address to, uint256 tokenId)",
-  "function safeTransferFrom(address from, address to, uint256 tokenId, bytes memory data)",
-  
-  // Events
-  "event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)",
-  "event Approval(address indexed owner, address indexed approved, uint256 indexed tokenId)",
-  "event ApprovalForAll(address indexed owner, address indexed operator, bool approved)"
-];
+// Contract addresses for testnets
+// These are test contracts deployed to respective test networks
+const TESTNET_CONTRACT_ADDRESSES: Record<NetworkName, string> = {
+  'ethereum': '0xa513E6E4b8f2a923D98304ec87F64353C4D5C853', // Sepolia 
+  'polygon': '0x2E7dAB7635B5520fe407f30de347419a9b1bA056', // Mumbai
+  'bsc': '0x2E7dAB7635B5520fe407f30de347419a9b1bA056' // BSC Testnet
+};
 
-// Contract interface cache
-const contractInterfaceCache: Record<string, ethers.Interface> = {};
+// Chain IDs for networks
+const CHAIN_IDS: Record<NetworkName, number> = {
+  'ethereum': 1,
+  'polygon': 137,
+  'bsc': 56
+};
 
-// Contract instance cache
-const contractInstanceCache: Record<string, ethers.Contract> = {};
+// Testnet Chain IDs
+const TESTNET_CHAIN_IDS: Record<NetworkName, number> = {
+  'ethereum': 11155111, // Sepolia (updated from Goerli)
+  'polygon': 80001, // Mumbai
+  'bsc': 97 // BSC Testnet
+};
 
 /**
- * Get a contract interface
+ * Gets the NFT contract instance
+ * 
+ * @param network The network to use
+ * @param signer Optional signer for transactions (required for state-changing operations)
+ * @returns The contract instance
  */
-export function getContractInterface(contractName: string): ethers.Interface {
-  // Check cache first
-  if (contractInterfaceCache[contractName]) {
-    return contractInterfaceCache[contractName];
+export async function getNFTContract(network: NetworkName, signer?: ethers.Signer) {
+  // Determine if we should use testnet or mainnet
+  // Check environment to determine if we should use testnet
+  const useTestnet = import.meta.env.MODE === 'development';
+  
+  // Get the correct contract address based on network environment
+  const contractAddress = useTestnet 
+    ? TESTNET_CONTRACT_ADDRESSES[network] 
+    : CONTRACT_ADDRESSES[network];
+  
+  if (!contractAddress || contractAddress === '0x0000000000000000000000000000000000000000') {
+    throw new Error(`Contract not deployed on network ${network}`);
   }
   
-  // Create new interface based on contract name
-  let abi: any[];
+  const provider = getProvider(network);
+  const signerOrProvider = signer || provider;
   
-  switch (contractName) {
-    case 'MoonVaultNFT':
-      abi = MoonVaultNFTABI;
-      break;
-    default:
-      throw new Error(`Unknown contract: ${contractName}`);
-  }
-  
-  // Create and cache interface
-  const contractInterface = new ethers.Interface(abi);
-  contractInterfaceCache[contractName] = contractInterface;
-  
-  return contractInterface;
-}
-
-/**
- * Get a deployed contract instance
- */
-export async function getContract(
-  contractName: string,
-  networkKey: NetworkKey,
-  signerOrProvider?: ethers.Signer | ethers.Provider
-): Promise<ethers.Contract> {
-  // Get contract address for the specified network
-  let contractAddress: string | undefined;
-  
-  switch (contractName) {
-    case 'MoonVaultNFT':
-      contractAddress = getContractAddress(networkKey, 'moonVaultNFT');
-      break;
-    default:
-      throw new Error(`Unknown contract: ${contractName}`);
-  }
-  
-  if (!contractAddress) {
-    throw new Error(`Contract ${contractName} not deployed on ${networkKey}`);
-  }
-  
-  // Create cache key
-  const cacheKey = `${contractName}-${networkKey}-${contractAddress}`;
-  
-  // Check cache first
-  if (contractInstanceCache[cacheKey] && !signerOrProvider) {
-    return contractInstanceCache[cacheKey];
-  }
-  
-  // Get contract interface
-  const contractInterface = getContractInterface(contractName);
-  
-  // Get provider if not provided
-  let provider: ethers.Provider;
-  if (!signerOrProvider) {
-    provider = await createProvider(networkKey);
-  } else if (signerOrProvider instanceof ethers.Signer) {
-    provider = signerOrProvider.provider!;
-  } else {
-    provider = signerOrProvider;
-  }
-  
-  // Create contract instance
-  const contract = new ethers.Contract(
+  return new ethers.Contract(
     contractAddress,
-    contractInterface,
-    signerOrProvider || provider
+    MoonVaultNFTArtifact.abi,
+    signerOrProvider
   );
-  
-  // Cache contract instance if no signer provided
-  if (!signerOrProvider) {
-    contractInstanceCache[cacheKey] = contract;
-  }
-  
-  return contract;
 }
 
 /**
- * NFT Minting Parameters
- */
-export interface MintParams {
-  to: string;
-  tokenURI: string;
-  value?: string | bigint;
-}
-
-/**
- * Mint an NFT
+ * Mints a new NFT
+ * 
+ * @param recipient The recipient address
+ * @param metadataCid The IPFS CID for the metadata
+ * @param network The network to mint on
+ * @param signer The signer (wallet) to use
+ * @param royaltyBps Royalty percentage in basis points (optional, e.g., 250 = 2.5%)
+ * @returns The transaction receipt
  */
 export async function mintNFT(
-  params: MintParams,
+  recipient: string,
+  metadataCid: string,
+  network: NetworkName,
   signer: ethers.Signer,
-  networkKey: NetworkKey
-): Promise<{
-  transactionHash: string;
-  tokenId: string;
-}> {
-  try {
-    // Get the contract with signer
-    const contract = await getContract('MoonVaultNFT', networkKey, signer);
-    
-    // Get the connected address
-    const address = await signer.getAddress();
-    
-    // Prepare transaction options
-    const overrides: { value?: bigint } = {};
-    if (params.value) {
-      overrides.value = typeof params.value === 'string' 
-        ? BigInt(params.value) 
-        : params.value;
-    }
-    
-    // Estimate gas for the transaction
-    const gasLimit = await estimateGas(
-      {
-        to: contract.target as string,
-        from: address,
-        data: contract.interface.encodeFunctionData('mint', [params.to, params.tokenURI]),
-        ...overrides
-      },
-      signer.provider!
-    );
-    
-    // Mint the NFT
-    const tx = await contract.mint(params.to, params.tokenURI, {
-      gasLimit,
-      ...overrides
-    });
-    
-    // Track transaction
-    trackTransaction(
-      tx.hash,
-      networkKey,
-      'mint',
-      { to: params.to, tokenURI: params.tokenURI }
-    );
-    
-    // Wait for transaction to be confirmed
-    const receipt = await waitForTransaction(tx);
-    
-    // Extract token ID from logs
-    // In the Transfer event, the tokenId is the 3rd indexed parameter
-    const transferEvent = receipt.logs
-      .map(log => {
-        try {
-          return contract.interface.parseLog({
-            topics: log.topics as string[],
-            data: log.data
-          });
-        } catch (e) {
-          return null;
-        }
-      })
-      .find(event => event && event.name === 'Transfer');
-    
-    if (!transferEvent) {
-      throw new Error('Transfer event not found in transaction receipt');
-    }
-    
-    return {
-      transactionHash: receipt.hash,
-      tokenId: transferEvent.args[2].toString()
-    };
-  } catch (error) {
-    trackError(error as Error, 'high', {
-      component: 'contract-service',
-      action: 'mintNFT',
-      additionalData: { params, networkKey }
-    });
-    throw new Error(`Failed to mint NFT: ${(error as Error).message}`);
-  }
-}
-
-/**
- * Transfer parameters
- */
-export interface TransferParams {
-  from: string;
-  to: string;
-  tokenId: string | number;
-  data?: string;
-  safe?: boolean;
-}
-
-/**
- * Transfer an NFT
- */
-export async function transferNFT(
-  params: TransferParams,
-  signer: ethers.Signer,
-  networkKey: NetworkKey
-): Promise<string> {
-  try {
-    // Get the contract with signer
-    const contract = await getContract('MoonVaultNFT', networkKey, signer);
-    
-    // Get the connected address
-    const address = await signer.getAddress();
-    
-    // Ensure from address matches signer
-    if (params.from.toLowerCase() !== address.toLowerCase()) {
-      throw new Error('Signer address does not match from address');
-    }
-    
-    // Choose transfer method
-    const methodName = params.safe 
-      ? params.data 
-        ? 'safeTransferFrom(address,address,uint256,bytes)' 
-        : 'safeTransferFrom(address,address,uint256)'
-      : 'transferFrom';
-    
-    // Prepare args
-    const args = [params.from, params.to, params.tokenId];
-    if (params.safe && params.data) {
-      args.push(params.data);
-    }
-    
-    // Estimate gas
-    const gasLimit = await estimateGas(
-      {
-        to: contract.target as string,
-        from: address,
-        data: contract.interface.encodeFunctionData(methodName, args)
-      },
-      signer.provider!
-    );
-    
-    // Execute transfer
-    const tx = await contract[methodName](...args, { gasLimit });
-    
-    // Track transaction
-    trackTransaction(
-      tx.hash,
-      networkKey,
-      'transfer',
-      { from: params.from, to: params.to, tokenId: params.tokenId }
-    );
-    
-    // Wait for transaction to be confirmed
-    const receipt = await waitForTransaction(tx);
-    
-    return receipt.hash;
-  } catch (error) {
-    trackError(error as Error, 'high', {
-      component: 'contract-service',
-      action: 'transferNFT',
-      additionalData: { params, networkKey }
-    });
-    throw new Error(`Failed to transfer NFT: ${(error as Error).message}`);
-  }
-}
-
-/**
- * Get NFT metadata from tokenURI
- */
-export async function getNFTMetadata(
-  tokenId: string | number,
-  networkKey: NetworkKey
+  royaltyBps: number = 250 // Default 2.5% royalty
 ): Promise<any> {
+  const contract = await getNFTContract(network, signer);
+  
+  // Convert CID to IPFS URI
+  const tokenURI = toIPFSUri(metadataCid);
+  
+  // Call the mintNFT function on the contract
+  // Our contract has parameters (to, uri, royaltyBps) and is payable
+  const mintFee = await contract.mintFee();
+  const tx = await contract.mintNFT(recipient, tokenURI, royaltyBps, { value: mintFee });
+  
+  // Wait for the transaction to be mined
+  const receipt = await tx.wait();
+  
+  return receipt;
+}
+
+/**
+ * Gets all NFTs owned by an address
+ * 
+ * @param ownerAddress The owner's address
+ * @param network The network to query
+ * @returns An array of token IDs
+ */
+export async function getOwnedNFTs(
+  ownerAddress: string,
+  network: NetworkName
+): Promise<number[]> {
   try {
-    // Get contract instance
-    const contract = await getContract('MoonVaultNFT', networkKey);
+    const contract = await getNFTContract(network);
     
-    // Get tokenURI
-    const tokenURI = await contract.tokenURI(tokenId);
+    // Use the ERC721Enumerable functionality to get owned tokens
+    const balance = await contract.balanceOf(ownerAddress);
+    const tokenIds: number[] = [];
     
-    // Fetch metadata from tokenURI
-    if (tokenURI.startsWith('ipfs://')) {
-      // Convert IPFS URI to HTTP
-      const ipfsGateway = 'https://ipfs.io/ipfs/';
-      const cid = tokenURI.replace('ipfs://', '');
-      const url = `${ipfsGateway}${cid}`;
-      
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch IPFS metadata: ${response.statusText}`);
-      }
-      
-      return await response.json();
-    } else if (tokenURI.startsWith('http')) {
-      // Fetch from HTTP URL
-      const response = await fetch(tokenURI);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch HTTP metadata: ${response.statusText}`);
-      }
-      
-      return await response.json();
-    } else if (tokenURI.startsWith('data:application/json;base64,')) {
-      // Decode base64 encoded JSON
-      const base64 = tokenURI.replace('data:application/json;base64,', '');
-      const json = atob(base64);
-      return JSON.parse(json);
-    } else {
-      throw new Error(`Unsupported tokenURI format: ${tokenURI}`);
+    // Loop through and get each token ID
+    for (let i = 0; i < balance; i++) {
+      const tokenId = await contract.tokenOfOwnerByIndex(ownerAddress, i);
+      tokenIds.push(Number(tokenId));
     }
+    
+    return tokenIds;
   } catch (error) {
-    trackError(error as Error, 'medium', {
-      component: 'contract-service',
-      action: 'getNFTMetadata',
-      additionalData: { tokenId, networkKey }
-    });
-    throw new Error(`Failed to get NFT metadata: ${(error as Error).message}`);
+    console.error('Error getting owned NFTs:', error);
+    return [];
   }
 }
 
 /**
- * Get balance of NFTs for an address
+ * Gets the metadata URI for a token
+ * 
+ * @param tokenId The token ID
+ * @param network The network
+ * @returns The token URI
  */
-export async function getNFTBalance(
-  address: string,
-  networkKey: NetworkKey
-): Promise<number> {
-  try {
-    // Get contract instance
-    const contract = await getContract('MoonVaultNFT', networkKey);
-    
-    // Get balance
-    const balance = await contract.balanceOf(address);
-    
-    return Number(balance);
-  } catch (error) {
-    trackError(error as Error, 'low', {
-      component: 'contract-service',
-      action: 'getNFTBalance',
-      additionalData: { address, networkKey }
-    });
-    throw new Error(`Failed to get NFT balance: ${(error as Error).message}`);
-  }
+export async function getTokenURI(
+  tokenId: number,
+  network: NetworkName
+): Promise<string> {
+  const contract = await getNFTContract(network);
+  return await contract.tokenURI(tokenId);
 }
 
-export default {
-  getContractInterface,
-  getContract,
-  mintNFT,
-  transferNFT,
-  getNFTMetadata,
-  getNFTBalance
-};
+/**
+ * Checks if the wallet is the owner of the contract
+ * 
+ * @param walletAddress The wallet address to check
+ * @param network The network
+ * @returns Boolean indicating if the wallet is the contract owner
+ */
+export async function isContractOwner(
+  walletAddress: string,
+  network: NetworkName
+): Promise<boolean> {
+  const contract = await getNFTContract(network);
+  const owner = await contract.owner();
+  return owner.toLowerCase() === walletAddress.toLowerCase();
+}
